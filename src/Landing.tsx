@@ -40,7 +40,7 @@ export default function Landing() {
         <div>
           <h1 id="hero-title"><span>Go </span><span>nowhere. </span><span>Precisely.</span></h1>
           <p className="hero-lede">Great Circle plans a bike ride shaped as close to a perfect circle as real roads allow. You finish exactly where you started, only more tired.</p>
-          <div className="hero-actions"><DrawCircle /><span className="hero-aside">Free, with no account and no kudos.</span></div>
+          <div className="hero-actions"><DrawCircle /></div>
         </div>
         <LapDemo />
       </section>
@@ -49,13 +49,13 @@ export default function Landing() {
         <div><strong>0<small>m</small></strong><span>Net displacement</span><p>Start and finish are the same point. It says so in the GPX.</p></div>
         <div><strong>2πr</strong><span>Target distance</span><p>Pick a radius from 0.5 to 10 km. The circumference is the goal.</p></div>
         <div><strong>?<small>/100</small></strong><span>Roundness, scored</span><p>Every loop is scored for roundness, and you are shown the number, flattering or not.</p></div>
-        <div><strong>1<small>file</small></strong><span>GPX to take with you</span><p>The full track for your bike computer, without elevation or turn-by-turn directions.</p></div>
+        <div><strong>1<small>file</small></strong><span>GPX to take with you</span><p>No elevation, no turn by turn. Just a circle for hardcore geometric enthusiasts.</p></div>
       </section>
 
       <section className="landing-section" aria-labelledby="steps-title">
         <h2 id="steps-title">Three steps, then one long turn.</h2>
         <ol className="steps">
-          <li><StepArt step={1} /><span className="step-number" aria-hidden="true">1</span><h3>Size the circle</h3><p>Drag the Size handle, or type a radius. A bigger circle means a longer ride.</p></li>
+          <li><StepArt step={1} /><span className="step-number" aria-hidden="true">1</span><h3>Size the circle</h3><p>Drag the Size handle, or type a radius. Bigger circle, longer ride. That is the entire model.</p></li>
           <li><StepArt step={2} /><span className="step-number" aria-hidden="true">2</span><h3>Pick where you start</h3><p>Drag S around the edge. It is also where you finish, which is rather the point.</p></li>
           <li><StepArt step={3} /><span className="step-number" aria-hidden="true">3</span><h3>Generate, then ride it</h3><p>The route follows mapped roads and paths, so it wobbles. Download the GPX and go.</p></li>
         </ol>
@@ -64,7 +64,7 @@ export default function Landing() {
       <section className="landing-section questions" aria-labelledby="questions-title">
         <h2 id="questions-title">Fair questions.</h2>
         <dl>
-          <div><dt>Is it actually a circle?</dt><dd>No. It is the roundest loop the planner can find on mapped roads, drawn over the circle you asked for so you can see exactly how far off it is.</dd></div>
+          <div><dt>Is it actually a circle?</dt><dd>A roundness unparalleled unless there are roads running parallel that would be more circular which the Great Circle has not chosen in its deep and unknowable radial wisdom.</dd></div>
           <div><dt>Why would I want this?</dt><dd>A circle shares the headwind out evenly, and it looks very good on a map afterwards. Those are both of the reasons.</dd></div>
           <div><dt>Does it know where I am?</dt><dd>No. The app does not read your device location. Place searches go to Photon, and your circle goes to the routing service when you generate.</dd></div>
           <div><dt>Elevation? Turn-by-turn?</dt><dd>Neither. The GPX holds the track. The hills are a surprise.</dd></div>

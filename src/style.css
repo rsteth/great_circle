@@ -475,7 +475,6 @@ footer details a { color: var(--accent); text-decoration: underline; text-underl
 .hero h1 span { display: block; overflow-wrap: anywhere; }
 .hero-lede { max-width: 30em; margin-top: 28px; font-size: clamp(17px, 1.5vw, 21px); line-height: 1.45; color: var(--muted); }
 .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 22px; margin-top: 32px; }
-.hero-aside { color: var(--muted); font-size: 15px; }
 
 /* The live lap: a rider dot orbits; distance from start always comes back to zero. */
 .orbit { position: relative; width: min(100%, 560px); aspect-ratio: 1; margin-left: auto; }
