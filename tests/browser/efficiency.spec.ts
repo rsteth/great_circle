@@ -38,7 +38,7 @@ test('warm generations reuse worker/dataset/graph; changed rings need new comple
   await page.addInitScript(() => { const now = Date.now.bind(Date); const state = window as unknown as { wallOffset: number }; state.wallOffset = 0; Date.now = () => now() + state.wallOffset; });
   await observeWorkers(page); let requests = 0;
   await page.route(endpoint, route => { requests++; return route.fulfill({ json: circleFixture(64, 850).data }); });
-  await page.goto('/'); await setRadius(page, 1000); await page.getByRole('slider', { name: 'Route variation', exact: true }).fill('0.3');
+  await page.goto('/plan/'); await setRadius(page, 1000); await page.getByRole('slider', { name: 'Route variation', exact: true }).fill('0.3');
   await generate(page); expect((await timing(page)).worker.graphCached).toBe(false);
   await page.getByRole('slider', { name: 'Start angle', exact: true }).press('ArrowRight'); await generate(page);
   const warm = await timing(page); expect(warm.worker.graphCached).toBe(true); expect(warm.network).toMatchObject({ cacheHit: true, bytes: 0 });
@@ -51,7 +51,7 @@ test('warm generations reuse worker/dataset/graph; changed rings need new comple
 test('cancel terminates retained worker, rejects delayed replies and resends data to replacement', async ({ page }) => {
   await observeWorkers(page, 250); let requests = 0;
   await page.route(endpoint, route => { requests++; return route.fulfill({ json: circleFixture(64, 850).data }); });
-  await page.goto('/'); await setRadius(page, 850);
+  await page.goto('/plan/'); await setRadius(page, 850);
   await page.getByRole('button', { name: 'Generate loop', exact: true }).click();
   await expect.poll(async () => (await stats(page)).sends.length).toBe(1);
   await page.getByRole('button', { name: 'Cancel generation', exact: true }).click(); await expect(page.getByRole('status', { name: 'Route status' })).toContainText('Cancelled.');
@@ -63,7 +63,7 @@ test('cancel terminates retained worker, rejects delayed replies and resends dat
 test('worker failure resets dataset ownership and cached map can recover on a fresh worker', async ({ page }) => {
   await observeWorkers(page, 0, true); let requests = 0;
   await page.route(endpoint, route => { requests++; return route.fulfill({ json: circleFixture(64, 850).data }); });
-  await page.goto('/'); await setRadius(page, 850); await page.getByRole('button', { name: 'Generate loop', exact: true }).click();
+  await page.goto('/plan/'); await setRadius(page, 850); await page.getByRole('button', { name: 'Generate loop', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Search stopped.'); await generate(page);
   const observed = await stats(page); expect(observed.created).toBe(2); expect(observed.terminated).toBe(1); expect(observed.sends.map(send => send.dataset)).toEqual([true, true]); expect(requests).toBe(1);
 });

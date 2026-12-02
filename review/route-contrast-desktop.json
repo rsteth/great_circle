@@ -2,49 +2,49 @@
   {
     "theme": "light",
     "palette": "standard",
-    "routeCasingContrast": 13.849121330118509,
+    "routeCasingContrast": 16.901754335221888,
     "required": 3
   },
   {
     "theme": "light",
     "palette": "red-green",
-    "routeCasingContrast": 8.882720395195033,
+    "routeCasingContrast": 10.110554576780473,
     "required": 3
   },
   {
     "theme": "light",
     "palette": "blue-yellow",
-    "routeCasingContrast": 9.243569873869186,
+    "routeCasingContrast": 9.999813097363257,
     "required": 3
   },
   {
     "theme": "light",
     "palette": "high-contrast",
-    "routeCasingContrast": 17.45626158980669,
+    "routeCasingContrast": 21,
     "required": 3
   },
   {
     "theme": "dark",
     "palette": "standard",
-    "routeCasingContrast": 13.849121330118509,
+    "routeCasingContrast": 16.901754335221888,
     "required": 3
   },
   {
     "theme": "dark",
     "palette": "red-green",
-    "routeCasingContrast": 8.882720395195033,
+    "routeCasingContrast": 10.967546534031888,
     "required": 3
   },
   {
     "theme": "dark",
     "palette": "blue-yellow",
-    "routeCasingContrast": 9.243569873869186,
+    "routeCasingContrast": 8.414234195334759,
     "required": 3
   },
   {
     "theme": "dark",
     "palette": "high-contrast",
-    "routeCasingContrast": 17.45626158980669,
+    "routeCasingContrast": 21,
     "required": 3
   }
 ]

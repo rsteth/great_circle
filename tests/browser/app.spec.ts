@@ -27,7 +27,7 @@ async function drag(page: Page, kind: 'start'|'size', target: {x:number;y:number
 async function fixtureSize(page: Page) { await size(page).press('Home'); for(let i=0;i<7;i++) await size(page).press('ArrowUp'); }
 
 test('one radius line, on-ring size selection, safe start exclusion and independent rotation', async ({page}, info) => {
-  await page.goto('/');
+  await page.goto('/plan/');
   await expect(page.locator('.size-radius')).toHaveCount(1); await expect(page.locator('.clock-hand')).toHaveCount(0);
   await expect(page.locator('.size-arrow-guide,marker')).toHaveCount(0);
   await expect(page.locator('.size-handle .size-chevron')).toHaveCount(1);
@@ -46,7 +46,7 @@ test('one radius line, on-ring size selection, safe start exclusion and independ
 });
 
 test('resize captures pointer; escape, cancel and lost capture restore radius and angle',async({page})=>{
-  await page.goto('/'); const original=await radius(page), originalAngle=await angle(page);
+  await page.goto('/plan/'); const original=await radius(page), originalAngle=await angle(page);
   let f=await frame(page); await drag(page,'size',point(f,135,1.25)); expect(Number(await radius(page))).toBeGreaterThan(Number(original)); expect(await angle(page)).toBe(originalAngle);
   const resized=await radius(page); f=await frame(page); await drag(page,'start',point(f,90),false); await page.keyboard.press('Escape'); await page.mouse.up(); await expect(size(page)).toHaveAttribute('aria-valuenow',resized!); expect(await angle(page)).toBe(originalAngle);
   await page.evaluate(()=>document.addEventListener('pointerdown',e=>{(window as unknown as {pointer:number}).pointer=e.pointerId;},{capture:true}));
@@ -62,7 +62,7 @@ test('resize captures pointer; escape, cancel and lost capture restore radius an
 
 test('variation is unlabeled numerically, fixture regeneration uses cache and GPX stays closed', async({page})=>{
   let requests=0; await page.route(endpoint,r=>{requests++;return r.fulfill({json:circleFixture(64,850).data});});
-  await page.goto('/'); await fixtureSize(page);
+  await page.goto('/plan/'); await fixtureSize(page);
   const slider=page.getByRole('slider',{name:'Route variation',exact:true}); await expect(slider).toHaveAttribute('min','0.1'); await expect(slider).toHaveAttribute('max','0.3');
   await slider.fill('0.3'); expect(await radius(page)).toBe('850'); await expect(page.locator('.variation-control')).not.toContainText('%');
   await page.getByRole('button',{name:'Generate loop'}).click(); await expect(page.getByText('Loop found.',{exact:true})).toBeVisible();
@@ -73,7 +73,7 @@ test('variation is unlabeled numerically, fixture regeneration uses cache and GP
 });
 
 test('route errors and cancellation remain actionable',async({page})=>{
-  await page.route(endpoint,r=>r.fulfill({status:429,body:'Busy'})); await page.goto('/');
+  await page.route(endpoint,r=>r.fulfill({status:429,body:'Busy'})); await page.goto('/plan/');
   await page.getByRole('button',{name:'Generate loop'}).click(); await expect(page.getByRole('alert')).toContainText('rate-limited');
   await page.reload(); await page.unroute(endpoint); await page.route(endpoint,async r=>{await new Promise(resolve=>setTimeout(resolve,400));await r.fulfill({json:circleFixture().data}).catch(()=>{});});
   await page.getByRole('button',{name:'Generate loop'}).click();await page.getByRole('button',{name:'Cancel generation',exact:true}).click();
@@ -81,7 +81,7 @@ test('route errors and cancellation remain actionable',async({page})=>{
 });
 
 test('touch start drag plus second finger never changes radius; map pinch and pan remain enabled',async({page},info)=>{
-  test.skip(info.project.name!=='mobile','Touch-only'); await page.goto('/');
+  test.skip(info.project.name!=='mobile','Touch-only'); await page.goto('/plan/');
   const f=await frame(page), b=(await start(page).boundingBox())!, before=await radius(page), cdp=await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+22,y:b.y+22,id:1}]}); await expect(start(page)).toBeFocused();
   for(const a of [165,150,135,120,105,90]) { const p=point(f,a);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...p,id:1}]});await page.evaluate(()=>new Promise(requestAnimationFrame)); }
@@ -97,7 +97,7 @@ test('touch start drag plus second finger never changes radius; map pinch and pa
 });
 
 test('moving center and resizing preserve angle, invalidate export and regenerate',async({page})=>{
-  await page.clock.install();let requests=0;await page.route(endpoint,r=>{requests++;return r.fulfill({json:circleFixture(64,850).data});});await page.goto('/');await fixtureSize(page);await start(page).press('Home');for(let i=0;i<6;i++)await start(page).press('PageUp');
+  await page.clock.install();let requests=0;await page.route(endpoint,r=>{requests++;return r.fulfill({json:circleFixture(64,850).data});});await page.goto('/plan/');await fixtureSize(page);await start(page).press('Home');for(let i=0;i<6;i++)await start(page).press('PageUp');
   await page.getByRole('button',{name:'Generate loop'}).click();await expect(page.getByText('Loop found.',{exact:true})).toBeVisible();
   const settings=page.getByRole('button',{name:'Settings',exact:true});if(await settings.count())await settings.click();await page.getByText('Coordinates',{exact:true}).click();
   await page.getByRole('textbox',{name:'Latitude',exact:true}).fill('49.2991');await page.getByRole('button',{name:'Set pin'}).click();
@@ -107,7 +107,7 @@ test('moving center and resizing preserve angle, invalidate export and regenerat
 });
 
 test('touch can relocate Size then resize without moving start',async({page},info)=>{
-  test.skip(info.project.name!=='mobile','Touch-only');await page.goto('/');const originalAngle=await angle(page);let f=await frame(page);const p=point(f,270);await page.touchscreen.tap(p.x,p.y);
+  test.skip(info.project.name!=='mobile','Touch-only');await page.goto('/plan/');const originalAngle=await angle(page);let f=await frame(page);const p=point(f,270);await page.touchscreen.tap(p.x,p.y);
   let b=(await size(page).boundingBox())!;expect(Math.abs(b.x+22-p.x)).toBeLessThan(3);const before=Number(await radius(page));
   const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+22,y:b.y+22,id:1}]});await expect(size(page)).toBeFocused();
   for(const scale of [1.03,1.06,1.09,1.12]){const dest=point(f,270,scale);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...dest,id:1}]});await page.evaluate(()=>new Promise(requestAnimationFrame));}
@@ -115,7 +115,7 @@ test('touch can relocate Size then resize without moving start',async({page},inf
 });
 
 test('zooming far out preserves Start priority and Fit restores separated handles',async({page})=>{
-  await page.goto('/');const before=await radius(page);for(let i=0;i<6&&(await frame(page)).radius>=34;i++){const beforeZoom=(await frame(page)).radius;await page.getByRole('button',{name:'Zoom out',exact:true}).click();await expect.poll(async()=>(await frame(page)).radius).toBeLessThan(beforeZoom);}
+  await page.goto('/plan/');const before=await radius(page);for(let i=0;i<6&&(await frame(page)).radius>=34;i++){const beforeZoom=(await frame(page)).radius;await page.getByRole('button',{name:'Zoom out',exact:true}).click();await expect.poll(async()=>(await frame(page)).radius).toBeLessThan(beforeZoom);}
   await expect(page.locator('.size-handle')).toBeHidden();await expect(start(page)).toBeVisible();
   await start(page).press('ArrowRight');expect(await page.locator('.size-handle').getAttribute('aria-valuenow')).toBe(before);
   expect(await page.locator('.clock-lines').evaluate(el=>el.outerHTML.includes('NaN'))).toBe(false);

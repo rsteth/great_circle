@@ -22,7 +22,7 @@ for (const kind of ['fast', 'fallback', 'failure']) test(`default hybrid Generat
   if (url.hostname === 'overpass-api.de') { expect(++requests).toBe(1); return route.fulfill({ json: fixtures[kind] }); }
   return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#aaa"/><text x="8" y="20">Offline hybrid test</text></svg>' });
  });
- await page.goto('/'); await page.getByRole('button', { name: 'Generate loop', exact: true }).click();
+ await page.goto('/plan/'); await page.getByRole('button', { name: 'Generate loop', exact: true }).click();
  await expect(page.getByRole('status', { name: 'Route status' })).toHaveText(kind === 'failure' ? 'No loop found.' : 'Loop found.');
  expect(requests).toBe(1);
  const messages = await page.evaluate(() => (window as unknown as { __routeMessages: { type: string; message?: string }[] }).__routeMessages);
@@ -41,7 +41,7 @@ for (const kind of ['fast', 'fallback', 'failure']) test(`default hybrid Generat
 });
 for (const cancelStage of ['nearest', 'joint']) test(`actual worker cancel during ${cancelStage}, then supersede with a different pinned Start`, async ({ page }) => {
  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' }));
- await page.goto('/');
+ await page.goto('/plan/');
  const result = await page.evaluate(async ({ data, settings, coverage, ringData, recoverySettings, cancelStage }) => {
   const modulePath = '/src/routing/searchClient.ts', { SearchClient } = await import(modulePath);
   const client = new SearchClient(), controller = new AbortController(), progress: string[] = [];

@@ -15,7 +15,7 @@ for (const search of ['nearest', 'joint']) test(`independent ${search}/small-dis
     }
     return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#aaa"/><text x="5" y="20">Offline strategy replay</text></svg>' });
   });
-  await page.goto(`/?routeSearch=${search}&roadCoverage=hybrid-small`);
+  await page.goto(`/plan/?routeSearch=${search}&roadCoverage=hybrid-small`);
   await page.getByRole('button', { name: 'Generate loop', exact: true }).click();
   await expect(page.getByRole('status', { name: 'Route status' })).toHaveText('Loop found.');
   expect(requests).toBe(1);
