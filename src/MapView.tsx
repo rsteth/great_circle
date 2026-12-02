@@ -179,7 +179,7 @@ export default function MapView({ settings, route, busy, onChange }: Props) {
     latest.current.onChange(changeCircle(latest.current.settings, { center }));
   }
   const bearing = bearingTo(settings.center, settings.start);
-  return <div className={`map-shell ${busy ? 'working' : ''}`}>
+  return <div className={`map-shell ${busy ? 'working' : ''} ${route ? 'has-route' : ''}`}>
     <div ref={host} className="map" aria-label="Circle map. Drag the center padlock to unlock and move the circle, or long-press an empty map area on touch screens, drag S around the edge to choose a start, or focus Size and use arrow keys to resize." />
     {frame && circlePane && createPortal(<div className="circle-overlay circle-layer">
       <svg className="clock-lines" aria-hidden="true"><path className="target-ring-halo" d={frame.ring} /><path className="target-ring" d={frame.ring} /><circle className="target-center" cx={frame.center.x} cy={frame.center.y} r="4" /><line x1={frame.center.x} y1={frame.center.y} x2={frame.resize.x} y2={frame.resize.y} className="size-radius" /></svg>

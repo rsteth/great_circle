@@ -2,13 +2,41 @@
 
 The header has independent **Dark mode** and **Accessibility** buttons. On a fresh visit the theme follows the device, including device preference changes while the app is open. A manual toggle persists an explicit choice. **Use device theme** removes that override. Palette and theme are stored separately under `great-circle.appearance.v1.*`; denied storage leaves controls usable for the visit. An inline head bootstrap applies validated choices before the application paints.
 
-The light interface uses warm ivory, charcoal, sage and restrained terracotta; all controls use semantic CSS tokens. Red–green friendly substitutes blue/orange accents, blue–yellow friendly uses magenta/teal, and high contrast strengthens boundaries. These are presentation options, not medical correction. OpenStreetMap tiles retain original colors. There is no tile or page color filter.
+## Design language
+
+The interface borrows from running and cycling apps: a dark-first "tarmac" ground, one loud neon, heavy italic capitals for headlines and big numbers, and circles wherever a circle means something (handles, the compass dial, the lap loader, pill buttons). All text is set in Jost, self-hosted from `@fontsource-variable/jost`, so no font request leaves the site.
+
+| Token | Night ride (dark) | Day ride (light) | Used for |
+| --- | --- | --- | --- |
+| `--bg` / `--surface` / `--raised` | `#0d0b14` / `#16131f` / `#221e30` | `#f1eff8` / `#ffffff` / `#e6e3f1` | page, panels, inset controls |
+| `--text` / `--muted` | `#f6f4ff` / `#b9b4d0` | `#0d0b14` / `#55506b` | copy |
+| `--border` / `--hairline` | `#807aa6` / `#2c2740` | `#77718f` / `#d9d5e8` | control boundaries (3:1) / decorative dividers |
+| `--accent` | volt `#d4ff3d` | ultraviolet `#4a2bd6` | links, focus, ring, Size handle |
+| `--pop` / `--on-pop` | volt / ink | ink / volt | primary buttons |
+| `--start` | infrared `#ff6b9a` | `#c2134f` | Start handle, start/finish dot |
+| `--map-ink` / `--map-halo` | volt / ink | ink / volt | guide ring and route with its casing |
+
+Volt cannot carry text on white, so the light theme inverts the pairing: ink buttons with volt lettering, and an ink route with a volt casing. Red–green friendly substitutes orange and blue, blue–yellow friendly uses magenta and teal, and high contrast is pure black and white with no glow. These are presentation options, not medical correction.
+
+Map tiles are OpenStreetMap's standard tiles with one CSS filter on the tile pane: inverted and desaturated in the dark theme, lightly desaturated in the light theme, and unfiltered under forced colors. The filter is the same in every palette. This replaces the earlier rule that tiles keep their original colors. It has only been checked against synthetic fixture tiles in OpenStreetMap's colors, not live tiles.
+
+The landing page (`index.html`, `src/Landing.tsx`) loads no map code and makes no third-party request. Its lap demo is decorative, exposed to assistive technology as a single described image, and static under reduced motion. The planner is a separate page (`plan/index.html`, `src/plan.tsx`).
 
 The Accessibility dialog uses native modal semantics, a named radio group, initial selected-option focus, bounded Tab/Shift+Tab cycling, Escape/Close dismissal and trigger focus return. New buttons have 44px targets. Reduced motion removes interface animation, and forced colors has explicit outlines.
 
-Map Start remains labeled S/Start with a double circular border. Size has a circular single-border 44px target in its existing palette accent, a centered decorative chevron and a visible Size label below it; its accessible slider name remains Circle radius. The sole chevron rotates continuously using the projected center-to-Size vector, so it points away from Center during resizing, center previews and camera changes. It inherits the handle's color and does not intercept pointer input. The radial connector is a plain line with no arrow marker. Center keeps its padlock icon and all shipped unlock/drag/keyboard behavior. Route strokes retain their casing and dashed ideal-circle guide. Palette/theme switches do not invalidate generated routes or GPX.
+Map Start remains labeled S/Start with a double circular border. Size has a circular single-border 44px target in the palette accent, a centered decorative chevron and a visible Size label below it; its accessible slider name remains Circle radius. The sole chevron rotates continuously using the projected center-to-Size vector, so it points away from Center during resizing, center previews and camera changes. It inherits the handle's color and does not intercept pointer input. The radial connector is a plain line with no arrow marker. Center keeps its padlock icon and all shipped unlock/drag/keyboard behavior. Route strokes retain their casing. Once a route exists the solid guide ring gives way to the dashed ideal-circle overlay, which the Ideal circle button toggles. Palette/theme switches do not invalidate generated routes or GPX.
 
-## Verification
+## Verification of the neon redesign (December 2, 2026)
+
+- `npm run build`: pass, emitting `index.html` (landing) and `plan/index.html` (planner). `npm test`: 175 tests pass in 25 files.
+- Offline Chromium suite (`npm run test:browser`): **116 passed, 10 expected project-specific skips, 0 failed**, including the new `tests/browser/landing.spec.ts`. Before the redesign the same suite had 107 passed and one failing phone case (`size-chevron.spec.ts`, small projected radii); that case passes now.
+- ORS-mode suite (`playwright.ors.config.ts`): **43 passed, 3 expected skips**, same as before.
+- `review/contrast-*.json` across all eight combinations: minimum text **6.00:1**, minimum essential control boundary **4.58:1**. `review/route-contrast-*.json`: minimum route/casing **8.41:1**. The landing page is checked the same way in every combination.
+- The phone radius editor now opens as one row in place of the slider, so the dock keeps its height and the page no longer scrolls when editing starts.
+- `review/redesign-*.png` are Chromium captures of the landing page and planner on desktop and an emulated iPhone 13. Their map is synthetic street tiles in OpenStreetMap's colors with a synthetic lumpy road, not a real place. The other `review/` captures written by the suite were regenerated; captures no test writes (`center-alignment-*`, `size-chevron-{up,down,left,right,small}-*`) still show the previous design.
+- Not checked: live OpenStreetMap tiles under the new tint (the tile host was unreachable from the build environment), physical devices, and screen readers.
+
+## Earlier verification (previous design, historical)
 
 - `npm run build` / `npm run typecheck`: pass.
 - `npm test`: all 135 tests pass (22 files), including mocked backend requests. The localhost suite requires permission to listen outside the restricted sandbox.

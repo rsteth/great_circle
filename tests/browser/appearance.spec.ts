@@ -6,7 +6,7 @@ test.beforeEach(async ({page}) => {
   await page.route('**/tile.openstreetmap.org/**', r => r.fulfill({contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#deded5"/><path d="M0 64H256M0 192H256M64 0V256M192 0V256" stroke="#fffdf7" stroke-width="9"/><text x="8" y="22">Offline map fixture</text></svg>'}));
 });
 test('all eight appearance combinations retain circle state and meet rendered text contrast', async ({page}, info) => {
- await page.goto('/');
+ await page.goto('/plan/');
  for(const selector of ['.leaflet-control-zoom','.map-topline .map-button','.size-handle','.start-handle']) {const a=(await page.locator('.locate-button').boundingBox())!,b=(await page.locator(selector).boundingBox())!;expect(a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y).toBe(false);}
  const report: unknown[] = [];
  const radius = await page.getByRole('slider',{name:'Circle radius',exact:true}).getAttribute('aria-valuenow');
@@ -49,7 +49,7 @@ test('all eight appearance combinations retain circle state and meet rendered te
  await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await expect(page.locator('html')).toHaveAttribute('data-palette','high-contrast');
 });
 test('system preference, explicit override, denied storage and keyboard modal focus',async({page})=>{
- await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});await page.goto('/');
+ await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});await page.goto('/plan/');
  await expect(page.getByRole('button',{name:'Dark mode'})).toHaveAttribute('aria-pressed','true');
  await page.emulateMedia({colorScheme:'light'});await expect(page.locator('html')).toHaveAttribute('data-theme','light');
  await page.getByRole('button',{name:'Dark mode'}).click();await page.emulateMedia({colorScheme:'dark'});await page.emulateMedia({colorScheme:'light'});await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
@@ -58,14 +58,14 @@ test('system preference, explicit override, denied storage and keyboard modal fo
  await page.addInitScript(()=>{Storage.prototype.getItem=()=>{throw new Error('Storage denied');};Storage.prototype.setItem=()=>{throw new Error('Storage denied');};});await page.reload();await page.getByRole('button',{name:'Dark mode'}).click();await trigger.click();await page.locator('input[value="red-green"]').check();await page.keyboard.press('Escape');await expect(page.locator('html')).toHaveAttribute('data-palette','red-green');
 });
 test('mobile 390px, text zoom and forced colors keep appearance controls usable',async({page},info)=>{
- await page.setViewportSize({width:390,height:844});await page.goto('/');await page.evaluate(()=>{const sizes=[...document.querySelectorAll<HTMLElement>('body *')].filter(el=>[...el.childNodes].some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent?.trim())).map(el=>[el,parseFloat(getComputedStyle(el).fontSize)] as const);sizes.forEach(([el,size])=>el.style.fontSize=`${size*2}px`);});
+ await page.setViewportSize({width:390,height:844});await page.goto('/plan/');await page.evaluate(()=>{const sizes=[...document.querySelectorAll<HTMLElement>('body *')].filter(el=>[...el.childNodes].some(n=>n.nodeType===Node.TEXT_NODE&&n.textContent?.trim())).map(el=>[el,parseFloat(getComputedStyle(el).fontSize)] as const);sizes.forEach(([el,size])=>el.style.fontSize=`${size*2}px`);});
  await expect(page.getByRole('button',{name:'Dark mode'})).toBeVisible();await page.getByRole('button',{name:'Accessibility',exact:true}).click();await expect(page.getByRole('button',{name:'Close accessibility'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(await page.locator('.appearance-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await page.screenshot({path:`review/text-enlargement-${info.project.name}.png`});
  await page.emulateMedia({forcedColors:'active'});await page.locator('input[value="high-contrast"]').check();await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Accessibility',exact:true})).toBeFocused();
 });
 
 test('generated route survives every palette with contrasting casing and GPX available',async({page},info)=>{
  await page.route('**/api/interpreter',r=>r.fulfill({json:circleFixture(64,850).data}));
- await page.goto('/');const size=page.getByRole('slider',{name:'Circle radius',exact:true});await size.press('Home');for(let i=0;i<7;i++)await size.press('ArrowUp');
+ await page.goto('/plan/');const size=page.getByRole('slider',{name:'Circle radius',exact:true});await size.press('Home');for(let i=0;i<7;i++)await size.press('ArrowUp');
  await page.getByRole('button',{name:'Generate loop'}).click();await expect(page.getByText('Loop found.',{exact:true})).toBeVisible();
  const report: unknown[]=[];const path=await page.locator('.route-line').getAttribute('d');
  for(const theme of ['light','dark'])for(const palette of palettes){
@@ -85,7 +85,7 @@ test('generated route survives every palette with contrasting casing and GPX ava
 
 test('default circle handles clear disabled locate, Fit and zoom before any radius editing',async({page},info)=>{
  for(const [width,height] of [[390,844],[320,568],[844,390]]){
-  await page.setViewportSize({width,height});await page.goto('/');await page.evaluate(()=>localStorage.clear());await page.reload();
+  await page.setViewportSize({width,height});await page.goto('/plan/');await page.evaluate(()=>localStorage.clear());await page.reload();
   await expect(page.getByRole('slider',{name:'Circle radius',exact:true})).toBeVisible();
   const locate=page.locator('.locate-button');await expect(locate).toBeDisabled();await expect(locate).toHaveCSS('pointer-events','none');
   const a=(await locate.boundingBox())!;
@@ -98,7 +98,7 @@ test('default circle handles clear disabled locate, Fit and zoom before any radi
 });
 
 test('theme and palette transitions retain primary contrast in the same event task',async({page})=>{
- await page.emulateMedia({reducedMotion:'no-preference',colorScheme:'light'});await page.goto('/');
+ await page.emulateMedia({reducedMotion:'no-preference',colorScheme:'light'});await page.goto('/plan/');
  const immediate = async(selector:string) => page.evaluate(selector=>{
   const primary=document.querySelector<HTMLElement>('.primary')!;getComputedStyle(primary).backgroundColor;
   document.querySelector<HTMLElement>(selector)!.click();

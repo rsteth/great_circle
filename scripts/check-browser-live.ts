@@ -29,7 +29,7 @@ try {
     if (reusedData && !replayed && !query.includes('way(around:1025')) { replayed = true; await route.fulfill({ json: reusedData }); return; }
     if (sent) { blocked++; await route.abort(); } else { sent++; await route.continue(); }
   });
-  await page.goto(baseURL);
+  await page.goto(new URL('plan/', baseURL.endsWith('/') ? baseURL : `${baseURL}/`).href);
   await page.getByText('Coordinates', { exact: true }).click();
   await page.getByRole('textbox', { name: 'Latitude', exact: true }).fill('49.289'); await page.getByRole('textbox', { name: 'Longitude', exact: true }).fill('-123.128');
   await page.getByRole('button', { name: 'Set pin', exact: true }).click(); await page.getByText('Coordinates', { exact: true }).click();

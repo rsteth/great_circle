@@ -7,7 +7,7 @@ async function begin(page:Page){const b=(await size(page).boundingBox())!;await 
 test.beforeEach(async({page})=>{await page.route('**/tile.openstreetmap.org/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#aaa"/><text x="8" y="20">Offline fixture map</text></svg>'}));});
 
 test('radius readout edits km, validates, commits Enter/blur and cancels Escape up to 10 km radius',async({page})=>{
- let requests=0;await page.route('**/overpass-api.de/**',r=>{requests++;return r.abort();});await page.goto('/');await page.waitForLoadState('networkidle');const before=await camera(page);
+ let requests=0;await page.route('**/overpass-api.de/**',r=>{requests++;return r.abort();});await page.goto('/plan/');await page.waitForLoadState('networkidle');const before=await camera(page);
  await page.getByRole('button',{name:'Edit circle radius',exact:true}).click();let input=page.getByRole('spinbutton',{name:'Circle radius (km)',exact:true});await expect(input).toBeFocused();
  for(const value of ['101','0.49','-2','']){await input.fill(value);await input.press('Enter');await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.getByText('Enter a radius from 0.5 to 10 km.')).toBeVisible();}
  await input.press('Escape');await expect(page.getByRole('button',{name:'Edit circle radius',exact:true})).toBeFocused();
@@ -20,7 +20,7 @@ test('radius readout edits km, validates, commits Enter/blur and cancels Escape 
 });
 
 test('Size follows pointer around Start both directions without camera changes or Start rotation',async({page})=>{
- await page.goto('/');await page.waitForLoadState('networkidle');const f=await frame(page),before=await camera(page),bearing=await start(page).getAttribute('aria-valuenow');
+ await page.goto('/plan/');await page.waitForLoadState('networkidle');const f=await frame(page),before=await camera(page),bearing=await start(page).getAttribute('aria-valuenow');
  for(const angles of [[145,165,179,180,181,195,215],[215,195,181,180,179,165,145]]){
   await begin(page);
   for(const a of angles){const p=point(f,a,1.04);await page.mouse.move(p.x,p.y,{steps:3});
@@ -32,7 +32,7 @@ test('Size follows pointer around Start both directions without camera changes o
 });
 
 test('circle, radial guide and handles share the same transform through pan/zoom/resize',async({page})=>{
- await page.goto('/');
+ await page.goto('/plan/');
  async function synchronized(){expect(await page.locator('.circle-layer').evaluate(el=>{
   const svg=el.querySelector('svg')!,line=el.querySelector('.size-radius')!,center=el.querySelector('.target-center')!,handle=el.querySelector('.size-handle')!.getBoundingClientRect();
   const matrix=svg.getScreenCTM()!,p=svg.createSVGPoint();p.x=Number(line.getAttribute('x2'));p.y=Number(line.getAttribute('y2'));const screen=p.matrixTransform(matrix);
@@ -46,7 +46,7 @@ test('circle, radial guide and handles share the same transform through pan/zoom
 });
 
 test('touch Size moves around safe Start zone and touch cancel restores geometry',async({page},info)=>{
- test.skip(info.project.name!=='mobile','Touch-only');await page.goto('/');await page.waitForLoadState('networkidle');const before=await camera(page),f=await frame(page),r=await size(page).getAttribute('aria-valuenow'),a=await start(page).getAttribute('aria-valuenow'),b=(await size(page).boundingBox())!,cdp=await page.context().newCDPSession(page);
+ test.skip(info.project.name!=='mobile','Touch-only');await page.goto('/plan/');await page.waitForLoadState('networkidle');const before=await camera(page),f=await frame(page),r=await size(page).getAttribute('aria-valuenow'),a=await start(page).getAttribute('aria-valuenow'),b=(await size(page).boundingBox())!,cdp=await page.context().newCDPSession(page);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+22,y:b.y+22,id:1}]});await expect(size(page)).toBeFocused();
  for(const angle of[150,170,179,180,181,195,220]){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...point(f,angle,1.08),id:1}]});await page.evaluate(()=>new Promise(requestAnimationFrame));await expect(start(page)).toHaveAttribute('aria-valuenow',a!);}
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...point(f,220,1.08),id:1},{x:f.x,y:f.y,id:2}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await expect(size(page)).toHaveAttribute('aria-valuenow',r!);await expect(start(page)).toHaveAttribute('aria-valuenow',a!);expect(await camera(page)).toEqual(before);

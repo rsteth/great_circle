@@ -13,7 +13,7 @@ export default function Appearance() {
     const change = () => { if (!explicit.current) { const next = media.matches ? 'dark' : 'light'; document.documentElement.dataset.theme = next; setTheme(next); } };
     media.addEventListener('change', change); return () => media.removeEventListener('change', change);
   }, []);
-  useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#20231f' : '#f6f3eb'); }, [theme]);
+  useEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0d0b14' : '#f1eff8'); }, [theme]);
   function close() { dialog.current?.close(); }
   function deviceTheme() {
     explicit.current = false; document.documentElement.dataset.themeExplicit = 'false';

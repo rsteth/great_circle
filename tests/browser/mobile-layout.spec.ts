@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }, info) => {
 });
 
 test('full-width map with reachable controls at narrow, portrait and landscape widths', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/plan/');
   for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     await page.setViewportSize({ width, height });
     await expect(trigger(page)).toBeVisible();
@@ -48,7 +48,7 @@ test('full-width map with reachable controls at narrow, portrait and landscape w
 });
 
 test('drawer traps focus, locks scroll, dismisses repeatedly and returns focus without map clicks', async ({ page }) => {
-  await page.goto('/'); await trigger(page).scrollIntoViewIfNeeded();
+  await page.goto('/plan/'); await trigger(page).scrollIntoViewIfNeeded();
   const before = await center(page), position = await page.evaluate(() => scrollY);
   for (const method of ['done', 'escape', 'close', 'backdrop']) {
     await trigger(page).click(); await expect(dialog(page)).toBeVisible();
@@ -80,7 +80,7 @@ test('drawer traps focus, locks scroll, dismisses repeatedly and returns focus w
 });
 
 test('drawer responds to rotation/breakpoints and brings invalid hidden fields into focus', async ({ page }) => {
-  await page.goto('/'); await trigger(page).click();
+  await page.goto('/plan/'); await trigger(page).click();
   await page.setViewportSize({ width: 844, height: 390 }); await expect(dialog(page)).toBeVisible();
   await dialog(page).getByLabel('Start angle (° clockwise from north)', { exact: true }).fill('361');
   await dialog(page).getByLabel('Start angle (° clockwise from north)', { exact: true }).press('Tab');
@@ -105,7 +105,7 @@ test('loading, errors, successful result and GPX remain outside the drawer', asy
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route(endpoint, async route => { await gate; await route.fulfill({ json: circleFixture(64, 850).data }); });
-  await page.goto('/'); await page.getByRole('slider', { name: 'Circle radius', exact: true }).press('Home'); for (let i=0;i<7;i++) await page.getByRole('slider', { name: 'Circle radius', exact: true }).press('ArrowUp');
+  await page.goto('/plan/'); await page.getByRole('slider', { name: 'Circle radius', exact: true }).press('Home'); for (let i=0;i<7;i++) await page.getByRole('slider', { name: 'Circle radius', exact: true }).press('ArrowUp');
   await page.getByRole('button', { name: 'Generate loop' }).click();
   await expect(page.getByRole('button', { name: 'Cancel generation', exact: true })).toBeInViewport();
   await expect(page.locator('.settings-button')).toBeDisabled(); await expect(page.locator('.size-handle')).toBeDisabled();

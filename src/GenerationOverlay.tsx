@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { LoaderCircle, X } from 'lucide-react';
+import { X } from 'lucide-react';
 
 /** Native modal keeps the planning page inert, including map and navigation links. */
 export default function GenerationOverlay({ status, onCancel }: { status: string; onCancel: () => void }) {
@@ -21,7 +21,7 @@ export default function GenerationOverlay({ status, onCancel }: { status: string
     if (event.key === 'Tab') { event.preventDefault(); cancel.current?.focus(); }
   }}>
     <div className="generation-card">
-      <LoaderCircle size={32} className="spin" aria-hidden="true" />
+      <div className="lap-loader" aria-hidden="true"><i /></div>
       <h2 id="generation-title">Generating loop</h2>
       <p id="generation-detail" role="status" aria-label="Generation progress" aria-live="polite">{status}</p>
       <p id="generation-cancel-note">You can cancel and keep your circle. A server request may still finish within its time limit.</p>
