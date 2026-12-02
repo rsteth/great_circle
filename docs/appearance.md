@@ -18,7 +18,7 @@ The interface borrows from running and cycling apps: a dark-first "tarmac" groun
 
 Volt cannot carry text on white, so the light theme inverts the pairing: ink buttons with volt lettering, and an ink route with a volt casing. Red–green friendly substitutes orange and blue, blue–yellow friendly uses magenta and teal, and high contrast is pure black and white with no glow. These are presentation options, not medical correction.
 
-Map tiles are OpenStreetMap's standard tiles with one CSS filter on the tile pane: inverted and desaturated in the dark theme, lightly desaturated in the light theme, and unfiltered under forced colors. The filter is the same in every palette. **This replaces the earlier rule that tiles keep their original colors.** It has only been checked against synthetic fixture tiles in OpenStreetMap's colors, not live tiles.
+Map tiles are OpenStreetMap's standard tiles with one CSS filter on the tile pane: inverted and desaturated in the dark theme, lightly desaturated in the light theme, and unfiltered under forced colors. The filter is the same in every palette. This replaces the earlier rule that tiles keep their original colors. It has only been checked against synthetic fixture tiles in OpenStreetMap's colors, not live tiles.
 
 The landing page (`index.html`, `src/Landing.tsx`) loads no map code and makes no third-party request. Its lap demo is decorative, exposed to assistive technology as a single described image, and static under reduced motion. The planner is a separate page (`plan/index.html`, `src/plan.tsx`).
 

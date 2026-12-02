@@ -130,11 +130,11 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .appearance-dialog .appearance-note { margin-bottom: 0; }
 
 /* ---------- Buttons ---------- */
-.primary { width: 100%; min-height: 52px; padding: 8px 8px 8px 20px; gap: 10px; border-radius: 26px; background: var(--pop); color: var(--on-pop); font-size: 16px; font-weight: 700; box-shadow: var(--glow); }
+.primary { width: 100%; min-height: 52px; padding: 8px 8px 8px 20px; gap: 10px; border-radius: 26px; background: var(--pop); color: var(--on-pop); font-size: 16px; font-weight: 700; }
 .primary svg:last-child { box-sizing: content-box; margin-left: auto; padding: 9px; border-radius: 50%; background: var(--on-pop); color: var(--pop); }
 .primary:hover { filter: brightness(1.06); }
 .primary:active { transform: scale(.985); }
-.primary.cancel { padding: 8px 20px; background: var(--raised); color: var(--text); border: 1.5px solid var(--border); box-shadow: none; }
+.primary.cancel { padding: 8px 20px; background: var(--raised); color: var(--text); border: 1.5px solid var(--border); }
 .primary.cancel svg:last-child { margin-left: 0; padding: 0; background: none; color: inherit; }
 .text-button { min-height: 32px; padding: 2px 0; gap: 6px; font-size: 14px; font-weight: 600; color: var(--accent); }
 .text-button:hover { text-decoration: underline; text-underline-offset: 3px; }

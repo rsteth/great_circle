@@ -14,7 +14,7 @@ export default function LapDemo() {
       chord.current?.setAttribute('x2', point.x.toFixed(2)); chord.current?.setAttribute('y2', point.y.toFixed(2));
       if (figure.current) figure.current.textContent = (2 * RADIUS_KM * Math.sin(angle / 2)).toFixed(2);
       // Just after each lap closes, say so before the next one gets going.
-      if (caption.current) caption.current.textContent = lap > 0 && turns - lap < 0.14 ? `Lap ${lap} done. Back where you started.` : `Lap ${lap + 1} · ${(turns * 2 * Math.PI * RADIUS_KM).toFixed(2)} km ridden`;
+      if (caption.current) caption.current.textContent = lap > 0 && turns - lap < 0.14 ? `Lap ${lap} done. Back where you started.` : `Lap ${lap + 1}, ${(turns * 2 * Math.PI * RADIUS_KM).toFixed(2)} km ridden`;
     }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(0.375); return; }
     let frame = 0; const began = performance.now() - LAP_MS * 0.08;
@@ -35,7 +35,7 @@ export default function LapDemo() {
     <div className="orbit-readout" aria-hidden="true">
       <span>Distance from start</span>
       <strong><span ref={figure}>0.00</span><small>km</small></strong>
-      <em ref={caption}>Lap 1 · 0.00 km ridden</em>
+      <em ref={caption}>Lap 1, 0.00 km ridden</em>
     </div>
   </div>;
 }
