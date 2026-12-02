@@ -29,7 +29,6 @@
   --map-ink: #0d0b14;
   --map-halo: #d4ff3d;
   --map-start: #c2134f;
-  --glow: 0 0 0 transparent;
   --lift: 0 1px 2px rgb(13 11 20 / .08), 0 10px 30px rgb(13 11 20 / .1);
   --tile-filter: grayscale(.55) contrast(.96) brightness(1.03);
   --volt: #d4ff3d;
@@ -60,7 +59,6 @@
   --map-ink: #d4ff3d;
   --map-halo: #0d0b14;
   --map-start: #ff6b9a;
-  --glow: 0 0 26px color-mix(in srgb, var(--accent) 34%, transparent);
   --lift: 0 1px 2px rgb(0 0 0 / .5), 0 16px 40px rgb(0 0 0 / .45);
   --tile-filter: invert(1) hue-rotate(180deg) saturate(.5) brightness(1.15) contrast(.85);
   color-scheme: dark;
@@ -69,7 +67,7 @@
 :root[data-theme=dark][data-palette=red-green] { --accent: #ffb347; --accent-bg: #3a2a10; --pop: #ffb347; --on-pop: #0d0b14; --start: #6cc4ff; --map-ink: #ffb347; --map-halo: #0d0b14; --map-start: #6cc4ff; }
 :root[data-palette=blue-yellow] { --accent: #a3157a; --accent-bg: #fbe3f3; --on-pop: #ff9add; --start: #006a60; --map-ink: #7c1060; --map-halo: #ffffff; --map-start: #006a60; }
 :root[data-theme=dark][data-palette=blue-yellow] { --accent: #ff7bd5; --accent-bg: #3d1733; --pop: #ff7bd5; --on-pop: #0d0b14; --start: #3fe0c8; --map-ink: #ff7bd5; --map-halo: #0d0b14; --map-start: #3fe0c8; }
-:root[data-palette=high-contrast] { --bg: #ffffff; --surface: #ffffff; --raised: #ffffff; --text: #000000; --muted: #1a1a1a; --border: #000000; --hairline: #000000; --accent: #000000; --on-accent: #ffffff; --accent-bg: #e6e6e6; --pop: #000000; --on-pop: #ffffff; --start: #000000; --warning: #000000; --warning-bg: #ffffff; --danger: #000000; --danger-bg: #ffffff; --map-ink: #000000; --map-halo: #ffffff; --map-start: #000000; --glow: 0 0 0 transparent; --lift: none; --volt: #000000; --infrared: #000000; --ultraviolet: #000000; }
+:root[data-palette=high-contrast] { --bg: #ffffff; --surface: #ffffff; --raised: #ffffff; --text: #000000; --muted: #1a1a1a; --border: #000000; --hairline: #000000; --accent: #000000; --on-accent: #ffffff; --accent-bg: #e6e6e6; --pop: #000000; --on-pop: #ffffff; --start: #000000; --warning: #000000; --warning-bg: #ffffff; --danger: #000000; --danger-bg: #ffffff; --map-ink: #000000; --map-halo: #ffffff; --map-start: #000000; --lift: none; --volt: #000000; --infrared: #000000; --ultraviolet: #000000; }
 :root[data-theme=dark][data-palette=high-contrast] { --bg: #000000; --surface: #000000; --raised: #000000; --text: #ffffff; --muted: #ffffff; --border: #ffffff; --hairline: #ffffff; --accent: #ffffff; --on-accent: #000000; --accent-bg: #2e2e2e; --pop: #ffffff; --on-pop: #000000; --start: #ffffff; --warning: #ffffff; --warning-bg: #000000; --danger: #ffffff; --danger-bg: #000000; --map-ink: #ffffff; --map-halo: #000000; --map-start: #ffffff; --volt: #ffffff; --infrared: #ffffff; --ultraviolet: #ffffff; }
 
 /* ---------- Base ---------- */
@@ -464,11 +462,11 @@ footer details a { color: var(--accent); text-decoration: underline; text-underl
 
 /* ---------- Landing ---------- */
 .landing { max-width: 1440px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px); overflow-x: clip; }
-.cta { display: inline-flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 26px; border-radius: 30px; background: var(--pop); color: var(--on-pop); font-size: 18px; font-weight: 700; box-shadow: var(--glow); }
+.cta { display: inline-flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 26px; border-radius: 30px; background: var(--pop); color: var(--on-pop); font-size: 18px; font-weight: 700; }
 .cta svg { box-sizing: content-box; padding: 12px; border-radius: 50%; background: var(--on-pop); color: var(--pop); }
 .cta:hover { filter: brightness(1.06); }
 .cta:focus-visible { outline-offset: 4px; }
-.cta-small { min-height: 44px; padding: 6px 18px; font-size: 15px; box-shadow: none; }
+.cta-small { min-height: 44px; padding: 6px 18px; font-size: 15px; }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: clamp(24px, 4vw, 64px); align-items: center; padding: clamp(28px, 6vh, 72px) 0 clamp(40px, 8vh, 88px); }
 .hero h1 { font-size: clamp(60px, 8.7vw, 140px); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.035em; line-height: .84; }
