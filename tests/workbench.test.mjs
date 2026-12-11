@@ -12,20 +12,32 @@ const declared = JSON.parse(read('design/tokens.json'));
 const style = read('src/style.css');
 const get = selector => {
   const block = style.split(selector + ' {\n')[1].split('}')[0];
-  return Object.fromEntries(Array.from(block.matchAll(/(--[a-z-]+):\s*([^;]+);/g),m=>[m[1],m[2].trim()]));
+  return Object.fromEntries(Array.from(block.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g),m=>[m[1],m[2].trim()]));
 };
 test('two Foundation modes exactly reflect authored CSS; production accessibility palettes remain', () => {
   const light = get(':root'), dark = {...light,...get(':root[data-theme=dark]')};
   assert.deepEqual(declared.modes.map(m=>m.id),['light','dark']);
   for (const [mode,css] of [[declared.modes[0],light],[declared.modes[1],dark]]) {
     assert.deepEqual(new Set(Object.keys(css)),new Set(Object.keys(declared.aliases)));
-    for (const [key,token] of Object.entries(declared.aliases)) assert.equal(mode.tokens[token].value,css[key],key);
+    for (const [key,token] of Object.entries(declared.aliases)) assert.equal(mode.tokens[token].value, mode.tokens[token].type === 'number' ? Number(css[key]) : css[key], key);
   }
   for(const palette of ['red-green','blue-yellow','high-contrast']) {
     assert(style.includes(':root[data-palette='+palette+']'));
     assert(style.includes(':root[data-theme=dark][data-palette='+palette+']'));
   }
   assert(!JSON.stringify(declared).includes('#435f4b'));
+});
+test('Foundation scales are used by the app and the flat favicon uses the light palette', () => {
+  for (const [alias, path] of Object.entries(declared.aliases)) {
+    if (/^(spacing|control|type|radius|stroke|focus|motion|layout)\./.test(path)) {
+      assert(style.includes('var(' + alias + ')'), path + ' is unused');
+    }
+  }
+  const icon = read('public/circle.svg');
+  const tokens = declared.modes[0].tokens;
+  for (const token of ['color.background', 'color.accent', 'color.start']) assert(icon.includes(tokens[token].value));
+  assert(!/gradient|filter|<style/i.test(icon));
+  for (const page of ['index.html', 'plan/index.html']) assert.match(read(page), /rel="icon"[^>]*circle\.svg/);
 });
 test('redesigned workbench variants render without external requests', {timeout:180000}, async () => {
   const server=await createServer({root:fileURLToPath(root),mode:'workbench',server:{host:'127.0.0.1',port:0,strictPort:true}});

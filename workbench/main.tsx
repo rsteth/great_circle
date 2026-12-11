@@ -15,6 +15,12 @@ import 'leaflet/dist/leaflet.css';
 import '../src/style.css';
 import './workbench.css';
 
+const favicon = document.createElement('link');
+favicon.rel = 'icon';
+favicon.type = 'image/svg+xml';
+favicon.href = new URL('../public/circle.svg', import.meta.url).href;
+document.head.append(favicon);
+
 const requested = new URLSearchParams(location.search).get('fixture');
 const scenario = scenarios.find(([id]) => id === requested)?.[0] ?? 'landing';
 const params = new URL(location.href).searchParams;

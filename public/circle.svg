@@ -1,13 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <style>
-    .tile{fill:#0d0b14}
-    .ring{stroke:#d4ff3d}
-    .dot{fill:#ff6b9a;stroke:#0d0b14}
-    @media (prefers-color-scheme:light){
-      .tile{fill:#0d0b14}
-    }
-  </style>
-  <rect class="tile" width="48" height="48" rx="14"/>
-  <circle class="ring" cx="24" cy="24" r="13.5" fill="none" stroke-width="5"/>
-  <circle class="dot" cx="33.5" cy="14.5" r="5.5" stroke-width="3"/>
+  <rect width="48" height="48" rx="9" fill="#f1eff8"/>
+  <circle cx="24" cy="24" r="14" fill="none" stroke="#4a2bd6" stroke-width="6"/>
+  <circle cx="34" cy="14" r="6.5" fill="#c2134f" stroke="#f1eff8" stroke-width="3"/>
 </svg>
