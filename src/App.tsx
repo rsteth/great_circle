@@ -29,14 +29,15 @@ function Coordinates({ point, onApply }: { point: Point; onApply: (point: Point)
     setError(''); onApply(next);
   }}>Set pin <ArrowUpRight size={13} /></button>{error && <p className="input-error" role="alert">{error}</p>}</details>;
 }
-export default function App() {
-  const [settings, setSettings] = useState<Settings>(() => readSelection() ?? exampleSettings());
+type Preview = { settings: Settings; route?: Route; busy?: boolean; status?: string; error?: string; search?: boolean };
+export default function App({preview}: {preview?: Preview} = {}) {
+  const [settings, setSettings] = useState<Settings>(() => preview?.settings ?? readSelection() ?? exampleSettings());
   const userSelected = useRef(false);
-  useEffect(() => { if (userSelected.current) writeSelection(settings); }, [settings]);
-  const [route, setRoute] = useState<Route>();
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('Size the circle, then drag S to choose a start.');
-  const [error, setError] = useState('');
+  useEffect(() => { if (!preview && userSelected.current) writeSelection(settings); }, [settings, preview]);
+  const [route, setRoute] = useState<Route | undefined>(preview?.route);
+  const [busy, setBusy] = useState(preview?.busy ?? false);
+  const [status, setStatus] = useState(preview?.status ?? 'Size the circle, then drag S to choose a start.');
+  const [error, setError] = useState(preview?.error ?? '');
   const [downloaded, setDownloaded] = useState(false);
   const mobile = useMobileLayout();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -142,7 +143,7 @@ export default function App() {
 
       </aside>}
       <section className="route-space" aria-label="Route preview">
-        <MapView settings={settings} route={route} busy={busy} onChange={next => update(next)} />
+        <MapView settings={settings} route={route} busy={busy} previewSearch={preview?.search} onChange={next => update(next)} />
         <div className="status-bar" role="status" aria-label="Route status" aria-live="polite">{busy ? <LoaderCircle size={15} className="spin" /> : route ? <Check size={15} /> : <span className="status-dot" />}<span>{status}</span></div>
         {route?.distanceNotice && <div className="distance-notice" role="status" aria-label="Route distance warning"><Flag size={18} /><div><strong>Larger loop · {(route.lengthM / 1000).toFixed(2)} km</strong><p>{(route.distanceNotice.excessM / 1000).toFixed(2)} km (+{(route.error * 100).toFixed(1)}%) longer than the {(route.distanceNotice.targetM / 1000).toFixed(2)} km circle target. Outside your selected distance variation.</p></div></div>}
         {mobile && <section className="map-dock" aria-label="Map controls">

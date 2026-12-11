@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { searchPlaces, type Place } from './geocoding';
 import type { Point } from './routing/types';
-export default function PlaceSearch({ busy, onSelect }: { busy: boolean; onSelect: (point: Point) => void }) {
-  const [query, setQuery] = useState('');
+export default function PlaceSearch({ busy, onSelect, previewSearch }: { busy: boolean; previewSearch?: boolean; onSelect: (point: Point) => void }) {
+  const [query, setQuery] = useState(previewSearch ? 'Fixture' : '');
   const [places, setPlaces] = useState<Place[]>([]);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(false);
@@ -25,6 +25,11 @@ export default function PlaceSearch({ busy, onSelect }: { busy: boolean; onSelec
       setStatus(error instanceof Error ? error.message : 'Place search unavailable. Try again.');
     } finally { if (id === sequence.current) { setLoading(false); abort.current = null; } }
   }
+  useEffect(() => {
+    if (!previewSearch) return;
+    const frame=requestAnimationFrame(() => { void submit(); });
+    return () => cancelAnimationFrame(frame);
+  }, [previewSearch]);
   return <div className="place-search" onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} onWheel={event => event.stopPropagation()} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); cancel(); setPlaces([]); setStatus(''); input.current?.focus(); } }}>
     <form onSubmit={event => { event.preventDefault(); void submit(); }} aria-label="Place search">
       <input ref={input} type="search" aria-label="Search here" placeholder="Search here" value={query} maxLength={200} disabled={busy} autoComplete="off" onChange={event => { cancel(); setQuery(event.target.value); setPlaces([]); setStatus(''); }} />

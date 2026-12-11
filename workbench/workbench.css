@@ -1,0 +1,7 @@
+/* Fixture navigation only; production styles and layout are unchanged. */
+.workbench-nav { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:12px 24px; border-bottom:1px solid var(--border); background:var(--surface); }
+.workbench-nav label { display:flex; align-items:center; gap:8px; }
+.workbench-nav small { flex-basis:100%; }
+
+.workbench-component {padding: 24px; min-height: 180px;}
+.workbench-nav {font-size: 13px;}

@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 1,
+  "id": "great-circle",
+  "title": "Great Circle",
+  "kind": "app",
+  "renderer": "react",
+  "summary": "The violet and volt redesign: landing, planner and offline component fixtures.",
+  "tokens": "tokens.json",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "source": {
+    "repository": "https://github.com/rsteth/great_circle",
+    "revision": "f95d9310ac86cb0904ca73bf3c75f113587ea7d4",
+    "path": "."
+  },
+  "provenance": {
+    "status": "author-owned",
+    "sources": []
+  },
+  "license": {
+    "spdx": "UNLICENSED",
+    "note": "Existing repository terms apply."
+  },
+  "fixtures": [
+    {
+      "id": "landing",
+      "title": "Landing",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=landing",
+      "states": [
+        "light",
+        "dark",
+        "desktop",
+        "mobile"
+      ],
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls."
+    },
+    {
+      "id": "appearance",
+      "title": "Appearance",
+      "section": "components",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=appearance",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "light",
+        "dark",
+        "accessibility palettes",
+        "dialog open",
+        "keyboard focus",
+        "dismiss",
+        "desktop",
+        "mobile"
+      ]
+    },
+    {
+      "id": "number",
+      "title": "Numeric input",
+      "section": "components",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=number",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "default",
+        "invalid",
+        "focus",
+        "commit",
+        "Escape restore"
+      ]
+    },
+    {
+      "id": "radius",
+      "title": "Radius editor",
+      "section": "components",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=radius",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "default",
+        "editing",
+        "invalid",
+        "disabled",
+        "focus",
+        "commit",
+        "cancel",
+        "repeated edit"
+      ]
+    },
+    {
+      "id": "disabled",
+      "title": "Disabled radius",
+      "section": "components",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=disabled",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "default",
+        "editing",
+        "invalid",
+        "disabled",
+        "focus",
+        "commit",
+        "cancel",
+        "repeated edit"
+      ]
+    },
+    {
+      "id": "planner",
+      "title": "Empty planner",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=planner",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "desktop sidebar",
+        "mobile drawer",
+        "focus trap",
+        "Escape",
+        "Done",
+        "close",
+        "reopen",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation",
+        "eight theme/palette combinations"
+      ]
+    },
+    {
+      "id": "route",
+      "title": "Route and metrics",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=route",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "offline tiles",
+        "circle guide",
+        "Start",
+        "Size",
+        "center locked",
+        "center preview",
+        "cancel",
+        "commit",
+        "ideal layer visible/hidden",
+        "disabled locate",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation",
+        "metrics",
+        "snap note",
+        "details",
+        "distance warning",
+        "export",
+        "download again",
+        "eight theme/palette combinations"
+      ]
+    },
+    {
+      "id": "larger",
+      "title": "Larger-loop warning",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=larger",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "offline tiles",
+        "circle guide",
+        "Start",
+        "Size",
+        "center locked",
+        "center preview",
+        "cancel",
+        "commit",
+        "ideal layer visible/hidden",
+        "disabled locate",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation",
+        "metrics",
+        "snap note",
+        "details",
+        "distance warning",
+        "export",
+        "download again"
+      ]
+    },
+    {
+      "id": "error",
+      "title": "Service error",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=error",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation"
+      ]
+    },
+    {
+      "id": "loading",
+      "title": "Generation and cancellation",
+      "section": "patterns",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=loading",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "pending",
+        "cancel",
+        "Escape",
+        "repeated open",
+        "focus return",
+        "background inert",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation"
+      ]
+    },
+    {
+      "id": "settings",
+      "title": "Mobile route settings",
+      "section": "patterns",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=settings",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "desktop sidebar",
+        "mobile drawer",
+        "focus trap",
+        "Escape",
+        "Done",
+        "close",
+        "reopen"
+      ]
+    },
+    {
+      "id": "coordinates",
+      "title": "Coordinate validation",
+      "section": "patterns",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=coordinates",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "collapsed",
+        "expanded",
+        "invalid",
+        "valid apply"
+      ]
+    },
+    {
+      "id": "map",
+      "title": "Map handles and layers",
+      "section": "patterns",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=map",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "offline tiles",
+        "circle guide",
+        "Start",
+        "Size",
+        "center locked",
+        "center preview",
+        "cancel",
+        "commit",
+        "ideal layer visible/hidden",
+        "disabled locate"
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Place results",
+      "section": "patterns",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=search",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "empty input",
+        "disabled submit",
+        "populated",
+        "no results",
+        "503",
+        "loading",
+        "cancel",
+        "Escape",
+        "select"
+      ]
+    },
+    {
+      "id": "search-empty",
+      "title": "No places found",
+      "section": "patterns",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=search-empty",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "empty input",
+        "disabled submit",
+        "populated",
+        "no results",
+        "503",
+        "loading",
+        "cancel",
+        "Escape",
+        "select"
+      ]
+    },
+    {
+      "id": "search-error",
+      "title": "Search service error",
+      "section": "patterns",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=search-error",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "empty input",
+        "disabled submit",
+        "populated",
+        "no results",
+        "503",
+        "loading",
+        "cancel",
+        "Escape",
+        "select"
+      ]
+    },
+    {
+      "id": "search-loading",
+      "title": "Pending search and cancellation",
+      "section": "patterns",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=search-loading",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "empty input",
+        "disabled submit",
+        "populated",
+        "no results",
+        "503",
+        "loading",
+        "cancel",
+        "Escape",
+        "select"
+      ]
+    },
+    {
+      "id": "no-loop",
+      "title": "No eligible loop",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=no-loop",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ]
+    },
+    {
+      "id": "shape-tolerance",
+      "title": "Circle fit unavailable",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=shape-tolerance",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ]
+    },
+    {
+      "id": "search-stopped",
+      "title": "Search budget stopped",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=search-stopped",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ]
+    },
+    {
+      "id": "planning-stopped",
+      "title": "Planning budget stopped",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=planning-stopped",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ]
+    },
+    {
+      "id": "map-error",
+      "title": "Map service error",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=map-error",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ]
+    },
+    {
+      "id": "map-download",
+      "title": "Map download stopped",
+      "section": "screens",
+      "url": "http://127.0.0.1:5197/workbench/?fixture=map-download",
+      "description": "Redesigned production UI using synthetic routes, offline map tiles and search responses where relevant. No provider calls.",
+      "states": [
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ]
+    }
+  ],
+  "inventory": "inventory.json",
+  "direction": {
+    "status": "draft",
+    "product": "Draw a circle, then find a rideable loop close to it.",
+    "character": "Precise, playful and high-contrast.",
+    "world": "Violet on light lavender; electric lime on dark ink.",
+    "signature": "The glowing route ring and outward Size chevron. Buttons stay flat.",
+    "moments": [
+      "Landing lap becomes a route",
+      "Ring and S handles on the planner"
+    ]
+  }
+}

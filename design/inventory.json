@@ -1,0 +1,640 @@
+{
+  "schemaVersion": 1,
+  "application": "great-circle",
+  "reviewedRevision": "f95d9310ac86cb0904ca73bf3c75f113587ea7d4",
+  "items": [
+    {
+      "id": "landing",
+      "title": "Landing",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/Landing.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "desktop",
+        "mobile"
+      ],
+      "fixtures": [
+        "landing"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "appearance",
+      "title": "Appearance",
+      "kind": "component",
+      "coverage": "covered",
+      "source": [
+        "src/Appearance.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "accessibility palettes",
+        "dialog open",
+        "keyboard focus",
+        "dismiss",
+        "desktop",
+        "mobile"
+      ],
+      "fixtures": [
+        "appearance"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "number",
+      "title": "Numeric input",
+      "kind": "component",
+      "coverage": "covered",
+      "source": [
+        "src/NumberControl.tsx",
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "default",
+        "invalid",
+        "focus",
+        "commit",
+        "Escape restore"
+      ],
+      "fixtures": [
+        "number"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "radius",
+      "title": "Radius editor",
+      "kind": "component",
+      "coverage": "covered",
+      "source": [
+        "src/RadiusControl.tsx",
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "default",
+        "editing",
+        "invalid",
+        "disabled",
+        "focus",
+        "commit",
+        "cancel",
+        "repeated edit"
+      ],
+      "fixtures": [
+        "radius"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "disabled",
+      "title": "Disabled radius",
+      "kind": "component",
+      "coverage": "covered",
+      "source": [
+        "src/RadiusControl.tsx",
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "default",
+        "editing",
+        "invalid",
+        "disabled",
+        "focus",
+        "commit",
+        "cancel",
+        "repeated edit"
+      ],
+      "fixtures": [
+        "disabled"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "planner",
+      "title": "Empty planner",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "desktop sidebar",
+        "mobile drawer",
+        "focus trap",
+        "Escape",
+        "Done",
+        "close",
+        "reopen",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation",
+        "eight theme/palette combinations"
+      ],
+      "fixtures": [
+        "planner"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "route",
+      "title": "Route and metrics",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "offline tiles",
+        "circle guide",
+        "Start",
+        "Size",
+        "center locked",
+        "center preview",
+        "cancel",
+        "commit",
+        "ideal layer visible/hidden",
+        "disabled locate",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation",
+        "metrics",
+        "snap note",
+        "details",
+        "distance warning",
+        "export",
+        "download again",
+        "eight theme/palette combinations"
+      ],
+      "fixtures": [
+        "route"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "larger",
+      "title": "Larger-loop warning",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "offline tiles",
+        "circle guide",
+        "Start",
+        "Size",
+        "center locked",
+        "center preview",
+        "cancel",
+        "commit",
+        "ideal layer visible/hidden",
+        "disabled locate",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation",
+        "metrics",
+        "snap note",
+        "details",
+        "distance warning",
+        "export",
+        "download again"
+      ],
+      "fixtures": [
+        "larger"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "error",
+      "title": "Service error",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation"
+      ],
+      "fixtures": [
+        "error"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "loading",
+      "title": "Generation and cancellation",
+      "kind": "pattern",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "pending",
+        "cancel",
+        "Escape",
+        "repeated open",
+        "focus return",
+        "background inert",
+        "empty",
+        "populated",
+        "loading",
+        "error",
+        "desktop",
+        "mobile",
+        "preferences",
+        "cardinal buttons",
+        "route invalidation"
+      ],
+      "fixtures": [
+        "loading"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "settings",
+      "title": "Mobile route settings",
+      "kind": "pattern",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "desktop sidebar",
+        "mobile drawer",
+        "focus trap",
+        "Escape",
+        "Done",
+        "close",
+        "reopen"
+      ],
+      "fixtures": [
+        "settings"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "coordinates",
+      "title": "Coordinate validation",
+      "kind": "pattern",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "collapsed",
+        "expanded",
+        "invalid",
+        "valid apply"
+      ],
+      "fixtures": [
+        "coordinates"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "map",
+      "title": "Map handles and layers",
+      "kind": "pattern",
+      "coverage": "covered",
+      "source": [
+        "src/MapView.tsx",
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "offline tiles",
+        "circle guide",
+        "Start",
+        "Size",
+        "center locked",
+        "center preview",
+        "cancel",
+        "commit",
+        "ideal layer visible/hidden",
+        "disabled locate"
+      ],
+      "fixtures": [
+        "map"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "search",
+      "title": "Place results",
+      "kind": "pattern",
+      "coverage": "covered",
+      "source": [
+        "src/PlaceSearch.tsx",
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "empty input",
+        "disabled submit",
+        "populated",
+        "no results",
+        "503",
+        "loading",
+        "cancel",
+        "Escape",
+        "select"
+      ],
+      "fixtures": [
+        "search"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "search-empty",
+      "title": "No places found",
+      "kind": "pattern",
+      "coverage": "covered",
+      "source": [
+        "src/PlaceSearch.tsx",
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "empty input",
+        "disabled submit",
+        "populated",
+        "no results",
+        "503",
+        "loading",
+        "cancel",
+        "Escape",
+        "select"
+      ],
+      "fixtures": [
+        "search-empty"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "search-error",
+      "title": "Search service error",
+      "kind": "pattern",
+      "coverage": "covered",
+      "source": [
+        "src/PlaceSearch.tsx",
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "empty input",
+        "disabled submit",
+        "populated",
+        "no results",
+        "503",
+        "loading",
+        "cancel",
+        "Escape",
+        "select"
+      ],
+      "fixtures": [
+        "search-error"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "search-loading",
+      "title": "Pending search and cancellation",
+      "kind": "pattern",
+      "coverage": "covered",
+      "source": [
+        "src/PlaceSearch.tsx",
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "empty input",
+        "disabled submit",
+        "populated",
+        "no results",
+        "503",
+        "loading",
+        "cancel",
+        "Escape",
+        "select"
+      ],
+      "fixtures": [
+        "search-loading"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "no-loop",
+      "title": "No eligible loop",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ],
+      "fixtures": [
+        "no-loop"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "shape-tolerance",
+      "title": "Circle fit unavailable",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ],
+      "fixtures": [
+        "shape-tolerance"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "search-stopped",
+      "title": "Search budget stopped",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ],
+      "fixtures": [
+        "search-stopped"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "planning-stopped",
+      "title": "Planning budget stopped",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ],
+      "fixtures": [
+        "planning-stopped"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "map-error",
+      "title": "Map service error",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ],
+      "fixtures": [
+        "map-error"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    },
+    {
+      "id": "map-download",
+      "title": "Map download stopped",
+      "kind": "screen",
+      "coverage": "covered",
+      "source": [
+        "src/App.tsx",
+        "workbench/main.tsx"
+      ],
+      "states": [
+        "light",
+        "dark",
+        "error",
+        "status",
+        "retry",
+        "empty metrics"
+      ],
+      "fixtures": [
+        "map-download"
+      ],
+      "notes": "Uses redesigned app code and an offline fixture."
+    }
+  ],
+  "checks": [
+    {
+      "id": "redesign-browser",
+      "label": "Redesign fixture and token checks",
+      "command": "npm run test:workbench",
+      "scope": "92 offline fixture renders at desktop/mobile and light/dark; source token equality, landing navigation, accessibility palette, local fixture search, and sandboxed theme confirmation.",
+      "status": "passed"
+    }
+  ]
+}
