@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 const result = await build({
- entryPoints:['server/cloudflare.ts'], outfile:'infra/cloudflare/.build/worker.mjs',
- bundle:true, format:'esm', platform:'neutral', target:'es2022', external:['node:*'],
+ entryPoints:['server/cloudflare-entry.mjs'], outfile:'infra/cloudflare/.build/worker.mjs',
+ bundle:true, format:'esm', platform:'neutral', target:'es2022', external:['node:*','cloudflare:workers'],
  minify:true, sourcemap:false, metafile:true,
 });
 const inputs=Object.keys(result.metafile.inputs);

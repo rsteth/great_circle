@@ -13,3 +13,32 @@ Terraform owns the Worker, version, Durable Object declaration, Secret Store ref
 - Deploy the new Worker first, closed by default. Verify `/api/health`, exact-origin preflight and that a valid POST returns a paused error without ORS traffic. Explicitly enable routing via Terraform and verify one route against an approved public test location. Do not infer success from health alone.
 - Set GitHub repo variable `GREAT_CIRCLE_LOOP_URL` to the verified Terraform `loop_url`. Then publish the site's branch to GitHub Pages. The app build uses this URL but never the ORS key. Verify the deployed bundle points at the Worker, one planner generation succeeds and GPX download works. The live website does not move and no AWS role is invoked.
 - To pause ORS spend, apply the version with `routing_enabled=false`; don't delete the Durable Object. If Pages isn't ready yet, leave the existing site untouched and continue targeting the staged Worker directly.
+
+## Non-interactive release
+
+`scripts/run-cloudflare-release.sh review-closed` uses protected environment
+credentials and prints only the validated resource/action list.
+`scripts/run-cloudflare-release.sh apply-closed` separately opts in to applying
+the exact saved plan. It is closed routing only. Both commands own an
+isolated, disposable state-session socket. Run the build before injecting any
+credentials. Never upload Terraform plans as CI artifacts.
+
+For a reusable deployment, inject `CLOUDFLARE_API_TOKEN`,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and (for temporary R2
+credentials) `AWS_SESSION_TOKEN` from the runner's protected secret store.
+Despite their names, the last three are Cloudflare R2 credentials, not AWS.
+Keep the Cloudflare deployment permission scoped to this Worker where its
+Terraform operations allow it; account-wide Scripts Edit is a bootstrap
+exception, not a persistent default. Do not grant the runner token-creation
+privileges. Use bucket- or object-scoped R2 credentials, including the
+Terraform lock object at `great-circle/routing/terraform.tfstate.tflock`.
+Use only trusted release source, do not inject the secrets into PR builds,
+and keep the routine deploy runner separate from token rotation.
+
+The manual `Great Circle Cloudflare bootstrap` workflow is the reference
+GitHub Actions setup. It runs only on this repository's main branch. Before
+use, restrict the `great-circle-cloudflare` environment to main and connect a
+protected secret source with the exact three required labels (and optional
+R2 session token) named in the workflow. Verify that feature branches and
+pull requests cannot receive the credentials. The workflow is not used for
+public activation or Pages; keep those separate until hosted acceptance.

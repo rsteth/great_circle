@@ -35,8 +35,18 @@ def validated_plan(doc, mode):
     if not changes:
         return changes
     if mode == "closed":
-        if changes != {address: ["create"] for address in ALLOWED}:
-            raise RuntimeError("Initial closed plan would not create exactly the four scoped resources.")
+        wanted = {address: ["create"] for address in ALLOWED}
+        # Only resume the known partial state where the isolated empty Worker
+        # exists and all three downstream resources still need creation.
+        partial = {k: v for k, v in wanted.items() if k != "cloudflare_worker.routing"}
+        existing = [row for row in doc.get("resource_changes", [])
+                    if row["address"] == "cloudflare_worker.routing"
+                    and row["change"]["actions"] == ["no-op"]
+                    and row["change"]["before"].get("name") == "great-circle-routing"
+                    and row["change"]["before"].get("account_id") == ACCOUNT
+                    and row["change"]["before"].get("id")]
+        if changes != wanted and not (changes == partial and len(existing) == 1):
+            raise RuntimeError("Closed plan does not match either verified isolated bootstrap state.")
     elif (set(changes) != {"cloudflare_worker_version.routing", "cloudflare_workers_deployment.routing"}
           or changes["cloudflare_worker_version.routing"] != ["create", "delete"]
           or changes["cloudflare_workers_deployment.routing"] not in (["update"], ["create", "delete"], ["delete", "create"])):
@@ -53,17 +63,28 @@ def secret(prompt, pattern):
     return value
 
 
-def start(tf):
+def start(tf, credentials_from_env=False):
     if SOCK.exists():
         raise SystemExit("A routing session already exists. Inspect it; do not open another.")
     os.umask(0o077)
-    account_token = secret("Cloudflare Workers Scripts Edit token (hidden): ", r"[A-Za-z0-9_-]{20,180}")
-    r2_id = secret("R2 state bucket Access Key ID (hidden): ", r"[a-fA-F0-9]{32}")
-    r2_secret = secret("R2 state bucket Secret Access Key (hidden): ", r"[a-fA-F0-9]{64}")
+    def read(prompt, pattern, name):
+        if not credentials_from_env:
+            return secret(prompt, pattern)
+        value = os.environ.pop(name, "")
+        if not re.fullmatch(pattern, value):
+            raise SystemExit(f"Missing or malformed protected credential: {name}.")
+        return value
+    account_token = read("Cloudflare Workers Scripts Edit token (hidden): ", r"[A-Za-z0-9_-]{20,180}", "CLOUDFLARE_API_TOKEN")
+    r2_id = read("R2 state bucket Access Key ID (hidden): ", r"[a-fA-F0-9]{32}", "AWS_ACCESS_KEY_ID")
+    r2_secret = read("R2 state bucket Secret Access Key (hidden): ", r"[a-fA-F0-9]{64}", "AWS_SECRET_ACCESS_KEY")
+    # R2 temporary credentials also require their S3 session token.
+    r2_session = os.environ.pop("AWS_SESSION_TOKEN", "") if credentials_from_env else ""
     base = {k: v for k, v in os.environ.items() if not k.startswith(("AWS_", "TF_", "CLOUDFLARE_"))}
     env = dict(base, CLOUDFLARE_API_TOKEN=account_token, AWS_ACCESS_KEY_ID=r2_id,
                AWS_SECRET_ACCESS_KEY=r2_secret, AWS_EC2_METADATA_DISABLED="true", TF_IN_AUTOMATION="1")
-    del account_token, r2_id, r2_secret
+    if r2_session:
+        env["AWS_SESSION_TOKEN"] = r2_session
+    del account_token, r2_id, r2_secret, r2_session
     tf = str(Path(tf).resolve())
     artifact = ROOT / "infra/cloudflare/.build/worker.mjs"
     digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
@@ -77,6 +98,23 @@ def start(tf):
                 labels = {"AccessDenied": "credential scope rejected", "403": "provider HTTP 403",
                           "401": "provider HTTP 401", "state lock": "could not acquire state lock"}
                 hints = sorted({name for pattern, name in labels.items() if pattern.lower() in p.stderr.lower()})
+                # Don't return provider text or logs: they may contain headers or
+                # values. Only return known resource names, phases and status codes.
+                steps = sorted(address for address in ALLOWED
+                               if re.search(r"(?m)^" + re.escape(address) + r": (?:Creating|Modifying)", p.stdout))
+                if steps:
+                    hints.append("started: " + ", ".join(steps))
+                if "/workers/workers" in p.stderr:
+                    hints.append("Workers API")
+                    codes = sorted(set(re.findall(r'(?i)(?:\bcode\s*:\s*|"code"\s*:\s*)([1-9][0-9]{3,5})\b', p.stderr)))
+                    if codes:
+                        hints.append("Cloudflare error codes: " + ", ".join(codes))
+                elif "r2.cloudflarestorage.com" in p.stderr or "operation error S3:" in p.stderr:
+                    hints.append("R2 state backend")
+                if re.search(r"(?i)exceeded the maximum number of workers|worker limit", p.stderr):
+                    hints.append("Worker count limit")
+                if re.search(r"(?i)authentication error|not authorized|permission denied", p.stderr):
+                    hints.append("provider authorization denial")
                 raise RuntimeError(f"Terraform {args[0]} failed: " + (", ".join(hints) or "see protected provider diagnostics separately"))
             return p.stdout
         try:
@@ -138,8 +176,8 @@ def start(tf):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "start":
-        start(sys.argv[2])
+    if len(sys.argv) == 3 and sys.argv[1] in {"start", "start-env"}:
+        start(sys.argv[2], credentials_from_env=sys.argv[1] == "start-env")
     elif len(sys.argv) == 2 and re.fullmatch(r"status|stop|(review|apply)-(closed|open)", sys.argv[1]):
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(230)
