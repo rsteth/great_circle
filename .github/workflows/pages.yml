@@ -1,8 +1,6 @@
 name: Publish Great Circle to Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +12,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.repository == 'rsteth/great_circle' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,17 +27,12 @@ jobs:
         run: npm ci --ignore-scripts --no-fund --no-audit
       - name: Run deterministic routing and network checks
         run: npm test
-      - name: Verify configured Cloudflare routing URL
+      - name: Verify the running Cloudflare Worker is open
         env:
           VITE_LOOP_URL: ${{ vars.GREAT_CIRCLE_LOOP_URL }}
         run: |
-          node --input-type=module -e '
-            const raw = process.env.VITE_LOOP_URL ?? "";
-            if (!/^https:\/\/great-circle-routing\.[a-z0-9-]+\.workers\.dev\/api\/loop$/.test(raw)) {
-              throw new Error("Set GREAT_CIRCLE_LOOP_URL to the verified Terraform loop_url output.");
-            }
-          '
-          npm run build:cloudflare
+          node --test tests/pages-routing-gate.test.mjs
+          node scripts/check-pages-routing.mjs
       - name: Typecheck and build static app
         env:
           VITE_ROUTING_MODE: ors

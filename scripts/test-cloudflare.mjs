@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { ROUTING, verifyPagesRouting } from './check-pages-routing.mjs';
 
 // Use the pinned Miniflare runtime supplied by the caller. No requests reach ORS.
 const runtime=process.env.MINIFLARE_MODULE;
@@ -36,14 +37,21 @@ function runtimeFor(enabled, respondWithRedirect=false){
 }
 const post=(mf,extra={},body=JSON.stringify({settings:{...fixture.settings,tolerance:.173},requestId:'offline-cloudflare'}))=>
  mf.dispatchFetch(ENDPOINT,{method:'POST',headers:{Origin:ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.10',...extra},body});
+const localProbe=mf=>(url,init)=>mf.dispatchFetch(
+  'http://great-circle.test'+new URL(url).pathname,
+  {...init,headers:{...init.headers,'CF-Connecting-IP':'192.0.2.10'}},
+);
 const closed=runtimeFor(false);
 try {
  assert.equal((await closed.dispatchFetch('http://great-circle.test/api/health')).status,200);
  assert.equal((await post(closed)).status,503);
+ await assert.rejects(verifyPagesRouting(ROUTING,localProbe(closed)),/not open/);
  assert.equal(upstream,0);
 }finally{await closed.dispose();}
 const mf=runtimeFor(true);
 try {
+ await verifyPagesRouting(ROUTING,localProbe(mf));
+ assert.equal(upstream,0);
  const preflight=await mf.dispatchFetch(ENDPOINT,{method:'OPTIONS',headers:{Origin:ORIGIN}});
  assert.equal(preflight.status,204);
  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),ORIGIN);

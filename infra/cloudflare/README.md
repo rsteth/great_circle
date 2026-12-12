@@ -42,3 +42,11 @@ protected secret source with the exact three required labels (and optional
 R2 session token) named in the workflow. Verify that feature branches and
 pull requests cannot receive the credentials. The workflow is not used for
 public activation or Pages; keep those separate until hosted acceptance.
+
+The Pages workflow is a separate main-only manual dispatch. A merge by
+itself does not publish the site. Before dispatch, verify one permitted
+hosted route using the intended credential and roll back if it fails. The
+Pages job independently checks the exact production host, health, CORS,
+and that an intentionally malformed request returns the enabled-path 400
+with zero provider calls. The disabled-path 503 blocks publication. This
+check is deliberately not a substitute for the real route canary.
