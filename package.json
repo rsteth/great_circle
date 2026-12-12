@@ -17,7 +17,8 @@
     "workbench": "vite --host 127.0.0.1 --mode workbench --port 5197",
     "build:workbench": "vite build --mode workbench",
     "test:workbench": "node --test tests/workbench.test.mjs",
-    "build:lambda": "node scripts/build-lambda.mjs"
+    "build:lambda": "node scripts/build-lambda.mjs",
+    "build:cloudflare": "node scripts/build-cloudflare.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "3.1159.0",
