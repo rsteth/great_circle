@@ -1,0 +1,52 @@
+name: Great Circle Cloudflare bootstrap
+on:
+  workflow_dispatch:
+    inputs:
+      worker_fingerprint:
+        description: SHA-256 of verified Worker ID from the protected preflight
+        type: string
+        required: true
+      operation:
+        description: Review or apply the isolated Worker with routing disabled
+        type: choice
+        required: true
+        default: review-closed
+        options: [review-closed, apply-closed]
+permissions:
+  contents: read
+concurrency:
+  group: great-circle-cloudflare-routing
+  cancel-in-progress: false
+jobs:
+  routing:
+    if: github.repository == 'rsteth/great_circle' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: great-circle-cloudflare
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.13.5'
+          terraform_wrapper: false
+      - name: Build and test without authorization
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm run typecheck
+          npm run test:cloudflare
+          npm run build:cloudflare
+          python3 -B scripts/test-cloudflare-session.py
+      - name: Review and optionally apply a closed plan
+        env:
+          GREAT_CIRCLE_WORKER_FINGERPRINT: ${{ inputs.worker_fingerprint }}
+          OPERATION: ${{ inputs.operation }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.GREAT_CIRCLE_WORKER_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.GREAT_CIRCLE_STATE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.GREAT_CIRCLE_STATE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.GREAT_CIRCLE_STATE_SESSION_TOKEN }}
+        run: bash scripts/run-cloudflare-release.sh "$OPERATION"

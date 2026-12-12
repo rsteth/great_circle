@@ -14,7 +14,9 @@
     "check:browser:live": "tsx scripts/check-browser-live.ts",
     "benchmark:routes": "tsx scripts/benchmark-routing.mts",
     "dev:server": "tsx server/index.ts",
-    "build:lambda": "node scripts/build-lambda.mjs"
+    "build:lambda": "node scripts/build-lambda.mjs",
+    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "test:cloudflare": "vitest run --exclude 'tests/lambda*.test.ts' --exclude 'tests/guard.test.ts' --exclude 'tests/routing-guard-infra.test.ts' --exclude 'tests/service-events.test.ts'"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "3.1159.0",

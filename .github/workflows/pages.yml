@@ -1,9 +1,12 @@
 name: Publish Great Circle to Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: Full reviewed main revision after hosted canary acceptance
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -13,52 +16,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify-backend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      AWS_REGION: us-east-1
-      AWS_MAX_ATTEMPTS: '1'
-      AWS_EC2_METADATA_DISABLED: 'true'
-      AWS_PAGER: ''
-    steps:
-      - name: Check out approved source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up Node 24
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-      - name: Check and package backend without AWS credentials
-        run: |
-          npm ci --ignore-scripts --no-fund --no-audit
-          npm run typecheck
-          npm test -- tests/lambda.test.ts tests/lambda-ssm.test.ts
-          npm run build:lambda
-          python3 scripts/test-production-gate.py
-      - name: Assume dedicated main-only role
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
-        with:
-          role-to-assume: arn:aws:iam::089089716476:role/great-circle-prod-deploy
-          aws-region: us-east-1
-          allowed-account-ids: '089089716476'
-          role-duration-seconds: 900
-          role-session-name: GreatCircleProductionGate
-          retry-max-attempts: 1
-      - name: Deploy matching immutable backend then verify permissions and private health
-        run: python3 scripts/verify-production-backend.py --deploy-matching
   build:
-    needs: verify-backend
+    if: github.repository == 'rsteth/great_circle' && github.ref == 'refs/heads/main' && inputs.approved_sha == github.sha
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Check out app
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -67,11 +33,17 @@ jobs:
       - name: Install locked dependencies without lifecycle scripts
         run: npm ci --ignore-scripts --no-fund --no-audit
       - name: Run deterministic routing and network checks
-        run: npm test
+        run: npm run test:cloudflare
+      - name: Verify the running Cloudflare Worker is open
+        env:
+          VITE_LOOP_URL: ${{ vars.GREAT_CIRCLE_LOOP_URL }}
+        run: |
+          node --test tests/pages-routing-gate.test.mjs
+          node scripts/check-pages-routing.mjs
       - name: Typecheck and build static app
         env:
           VITE_ROUTING_MODE: ors
-          VITE_LOOP_URL: https://hhtrezedmjrsijdaxfcdj4au2q0mnjix.lambda-url.us-east-1.on.aws/api/loop
+          VITE_LOOP_URL: ${{ vars.GREAT_CIRCLE_LOOP_URL }}
         run: npm run build
       - name: Upload static site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
