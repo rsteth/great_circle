@@ -17,4 +17,6 @@ infra/cloudflare/.build/
 infra/cloudflare/.terraform/
 infra/cloudflare/*.tfstate*
 infra/cloudflare/*.tfplan
+infra/cloudflare/*.tfvars
 infra/cloudflare/*.auto.tfvars*
+infra/cloudflare/backend.hcl

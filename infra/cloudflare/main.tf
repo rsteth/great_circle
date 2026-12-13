@@ -60,11 +60,17 @@ locals {
   modules    = [{ name = "worker.mjs", content_type = "application/javascript+module", content_base64 = filebase64("${path.module}/.build/worker.mjs") }]
   exports    = { RoutingCoordinator = { type = "durable-object", storage = "sqlite" } }
   bindings = {
-    for stage, flag in { closed = "false", canary = "canary", open = "true" } : stage => [
-      { name = "ROUTING_COORDINATOR", type = "durable_object_namespace", class_name = "RoutingCoordinator" },
-      { name = "ROUTING_ENABLED", type = "plain_text", text = flag },
-      { name = "ORS_KEY", type = "secrets_store_secret", store_id = var.secrets_store_id, secret_name = "GREAT_CIRCLE_ORS_API_KEY" },
-    ]
+    for stage, flag in { closed = "false", canary = "canary", open = "true" } : stage => concat(
+      [
+        { name = "ORS_KEY", type = "secrets_store_secret", store_id = var.secrets_store_id, secret_name = "GREAT_CIRCLE_ORS_API_KEY" },
+      ],
+      stage == "closed" ? [] : [
+        { name = "ROUTING_COORDINATOR", type = "durable_object_namespace", class_name = "RoutingCoordinator" },
+      ],
+      [
+        { name = "ROUTING_ENABLED", type = "plain_text", text = flag },
+      ],
+    )
   }
 }
 resource "cloudflare_worker" "routing" {
