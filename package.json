@@ -14,13 +14,10 @@
     "check:browser:live": "tsx scripts/check-browser-live.ts",
     "benchmark:routes": "tsx scripts/benchmark-routing.mts",
     "dev:server": "tsx server/index.ts",
-    "build:lambda": "node scripts/build-lambda.mjs",
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
-    "test:cloudflare": "vitest run --exclude 'tests/lambda*.test.ts' --exclude 'tests/guard.test.ts' --exclude 'tests/routing-guard-infra.test.ts' --exclude 'tests/service-events.test.ts'"
+    "test:cloudflare": "vitest run"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "3.1159.0",
-    "@aws-sdk/client-ssm": "3.1159.0",
     "@fontsource-variable/jost": "5.3.0",
     "leaflet": "1.9.4",
     "lucide-react": "^0.562.0",
