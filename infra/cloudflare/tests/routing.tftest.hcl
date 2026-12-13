@@ -28,15 +28,15 @@ run "one_canary" {
   command = plan
   variables { release_stage = "canary" }
   assert {
-    condition     = one([for b in cloudflare_worker_version.candidate["canary"].bindings : b.text if b.name == "ROUTING_ENABLED"]) == "canary" && length(cloudflare_worker_version.candidate) == 1
-    error_message = "Only the capped canary may be added."
+    condition     = one([for b in cloudflare_worker_version.candidate["canary"].bindings : b.text if b.name == "ROUTING_ENABLED"]) == "canary" && length(cloudflare_worker_version.candidate) == 1 && length(cloudflare_workers_deployment.routing.versions) == 1
+    error_message = "Only the capped canary may be added and one active deployment targets it."
   }
 }
 run "standby" {
   command = plan
   variables { release_stage = "standby" }
   assert {
-    condition     = length(cloudflare_worker_version.candidate) == 1 && length(cloudflare_workers_deployment.release) == 2
+    condition     = length(cloudflare_worker_version.candidate) == 1 && length(cloudflare_workers_deployment.routing.versions) == 1
     error_message = "Reclose after the canary without replacing any version."
   }
 }
@@ -44,7 +44,7 @@ run "explicit_open" {
   command = plan
   variables { release_stage = "open" }
   assert {
-    condition     = one([for b in cloudflare_worker_version.candidate["open"].bindings : b.text if b.name == "ROUTING_ENABLED"]) == "true"
+    condition     = one([for b in cloudflare_worker_version.candidate["open"].bindings : b.text if b.name == "ROUTING_ENABLED"]) == "true" && length(cloudflare_workers_deployment.routing.versions) == 1
     error_message = "Opening the API is explicit."
   }
   assert {
@@ -56,7 +56,7 @@ run "rollback" {
   command = plan
   variables { release_stage = "rollback" }
   assert {
-    condition     = length(cloudflare_worker_version.candidate) == 2 && length(cloudflare_workers_deployment.release) == 4
-    error_message = "Rollback retains both candidates and adds only a deployment."
+    condition     = length(cloudflare_worker_version.candidate) == 2 && length(cloudflare_workers_deployment.routing.versions) == 1
+    error_message = "Rollback retains both candidates and keeps one deployment pointing at closed routing."
   }
 }

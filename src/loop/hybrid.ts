@@ -1,6 +1,7 @@
 import { requestLoop } from './client';
 import type { LoopResult } from './types';
-import { newFetchBudget } from '../routing/overpass';
+import { initialCoverage } from '../routing/coverage';
+import { loadNetwork, newFetchBudget } from '../routing/overpass';
 import { planRoute, PlanningFailure } from '../routing/plan';
 import type { SearchClient } from '../routing/searchClient';
 import type { Route, Settings } from '../routing/types';
@@ -14,11 +15,17 @@ export class HybridFailure extends Error {
 
 export type HybridDependencies = {
   planLocal?: typeof planRoute;
+  load?: typeof loadNetwork;
   requestRemote?: typeof requestLoop;
+  hedgeDelayMs?: number;
   localTimeoutMs?: number;
+  backgroundCacheMs?: number;
 };
 
 type FallbackReason = 'cooldown' | 'timeout' | 'map-service' | 'coverage-gap' | 'budget' | 'no-loop' | 'other';
+type LocalPlanResult = { route: Route; metrics: Record<string, unknown> };
+type RemoteOk = Extract<LoopResult, { status: 'ok' }>;
+type RemoteFail = Exclude<LoopResult, { status: 'ok' }>;
 
 function classifyFallback(error: unknown): { fallbackReason: FallbackReason; fallbackDetail?: string } {
   const message = error instanceof Error ? error.message : String(error ?? '');
@@ -34,9 +41,11 @@ function classifyFallback(error: unknown): { fallbackReason: FallbackReason; fal
 }
 
 /**
- * Runs the local Tier 2.1 continuous winding-angle solver over public Overpass
- * road data first for maximum circularity, falling back to the upgraded Tier 1
- * OpenRouteService Worker on local failure, timeout, or cooldown.
+ * Runs Tier 2.1 continuous winding-angle routing locally first. If local
+ * Overpass fetching has not settled within `hedgeDelayMs` (default 2.5s),
+ * hedges in parallel against the upgraded Tier 1 OpenRouteService Worker so
+ * typical generation finishes well under 10s while letting the Overpass fetch
+ * warm the area cache in the background for instant local re-solves.
  */
 export async function planHybridLoop(
   settings: Settings,
@@ -46,119 +55,267 @@ export async function planHybridLoop(
   search: SearchClient['search'],
   deps: HybridDependencies = {},
 ): Promise<{ route: Route; source: 'winding' | 'ors'; metrics: Record<string, unknown> }> {
-  const planLocal = deps.planLocal ?? planRoute;
   const requestRemote = deps.requestRemote ?? requestLoop;
-  const localTimeoutMs = deps.localTimeoutMs ?? 48_000;
-  const localStarted = performance.now();
+  const load = deps.load ?? loadNetwork;
+  const hedgeDelayMs = deps.hedgeDelayMs ?? 2_500;
+  const localTimeoutMs = deps.localTimeoutMs ?? 8_000;
+  const backgroundCacheMs = Math.max(localTimeoutMs, deps.backgroundCacheMs ?? 35_000);
+  const started = performance.now();
 
-  const localController = new AbortController();
-  const onAbort = () => localController.abort(signal.reason);
-  signal.addEventListener('abort', onAbort, { once: true });
-  if (signal.aborted) onAbort();
-  const timer = setTimeout(() => localController.abort(new Error('Local corridor search timed out.')), localTimeoutMs);
+  if (signal.aborted) {
+    throw signal.reason ?? new DOMException('Cancelled', 'AbortError');
+  }
 
-  let localResult: Awaited<ReturnType<typeof planRoute>> | undefined;
-  let localError: unknown;
-  try {
+  const searchController = new AbortController();
+  const bgController = new AbortController();
+  const remoteController = new AbortController();
+
+  let settled = false;
+  let localOutcome: { ok: true; value: LocalPlanResult } | { ok: false; error: unknown } | undefined;
+  let remoteOutcome: { ok: true; value: RemoteOk } | { ok: false; remote?: RemoteFail; error?: unknown } | undefined;
+  let remoteStarted = false;
+  let rescueTimedOut = false;
+  let localElapsedMs = 0;
+
+  let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+  let rescueTimer: ReturnType<typeof setTimeout> | undefined;
+  let bgTimer: ReturnType<typeof setTimeout> | undefined;
+  let wake = () => {};
+  const notify = () => {
+    const current = wake;
+    wake = () => {};
+    current();
+  };
+
+  const onUserAbort = () => {
+    searchController.abort(signal.reason);
+    bgController.abort(signal.reason);
+    remoteController.abort(signal.reason);
+    clearTimeout(hedgeTimer);
+    clearTimeout(rescueTimer);
+    clearTimeout(bgTimer);
+    notify();
+  };
+  signal.addEventListener('abort', onUserAbort, { once: true });
+
+  const startRemote = (message: string) => {
+    if (remoteStarted || settled || signal.aborted) return;
+    remoteStarted = true;
+    clearTimeout(hedgeTimer);
+    progress(message);
+    requestRemote(settings, requestId, remoteController.signal).then(
+      remote => {
+        if (remote.status === 'ok') remoteOutcome = { ok: true, value: remote };
+        else remoteOutcome = { ok: false, remote };
+        notify();
+      },
+      error => {
+        remoteOutcome = { ok: false, error };
+        notify();
+      },
+    );
+  };
+
+  const finishLocalOk = (value: LocalPlanResult) => {
+    localElapsedMs = Math.round(performance.now() - started);
+    localOutcome = { ok: true, value };
+    notify();
+  };
+  const finishLocalErr = (error: unknown) => {
+    localElapsedMs = Math.round(performance.now() - started);
+    localOutcome = { ok: false, error };
+    notify();
+  };
+
+  if (deps.planLocal) {
     const budget = {
       ...newFetchBudget(),
       remainingRequests: 1,
       deadline: performance.now() + localTimeoutMs,
     };
-    localResult = await planLocal(settings, localController.signal, progress, search, {
+    deps.planLocal(settings, searchController.signal, progress, search, {
       searchStrategy: 'winding',
       coverageStrategy: 'hybrid-small',
       budget,
-    });
-  } catch (error) {
-    localError = error;
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener('abort', onAbort);
-  }
-  const localElapsedMs = Math.round(performance.now() - localStarted);
-
-  if (signal.aborted) {
-    throw signal.reason ?? new DOMException('Cancelled', 'AbortError');
-  }
-
-  if (localResult) {
-    if (!localResult.route.distanceNotice) {
-      return {
-        route: localResult.route,
-        source: 'winding',
-        metrics: { source: 'winding', localElapsedMs, ...localResult.metrics },
-      };
-    }
-
-    const trueRadius = settings.circleRadiusM ?? localResult.route.circleRadiusM;
-    const meanRadialErr = (localResult.route.radialDeviation?.meanAbsoluteM ?? Infinity) / Math.max(1, trueRadius);
-    if (meanRadialErr <= 0.16 && localResult.route.repeated <= 0.08) {
-      return {
-        route: localResult.route,
-        source: 'winding',
-        metrics: { source: 'winding', localElapsedMs, ...localResult.metrics },
-      };
-    }
-
-    progress('Comparing with hosted routing…');
+    }).then(finishLocalOk, finishLocalErr);
+  } else {
+    let coverage: ReturnType<typeof initialCoverage>;
     try {
-      const remote = await requestRemote(settings, requestId, signal);
-      if (signal.aborted) throw signal.reason ?? new DOMException('Cancelled', 'AbortError');
-      if (remote.status === 'ok') {
-        const preferRemote = !remote.route.distanceNotice || (remote.score.radialError + remote.route.repeated < meanRadialErr + localResult.route.repeated);
-        if (preferRemote) {
+      coverage = initialCoverage(settings, 'hybrid-small');
+    } catch (error) {
+      finishLocalErr(error);
+      coverage = undefined as never;
+    }
+    if (coverage) {
+      const budget = {
+        ...newFetchBudget(),
+        remainingRequests: 1,
+        deadline: performance.now() + backgroundCacheMs,
+      };
+      bgTimer = setTimeout(
+        () => bgController.abort(new Error('Background road download timed out.')),
+        backgroundCacheMs,
+      );
+      const bgPromise = load(settings, bgController.signal, undefined, { coverage, budget })
+        .finally(() => clearTimeout(bgTimer));
+      bgPromise.catch(() => { /* Ignored when hedged remote already settled; captured below if still active. */ });
+
+      (async (): Promise<LocalPlanResult> => {
+        const network = await bgPromise;
+        if (signal.aborted || searchController.signal.aborted || settled) {
+          throw new DOMException('Settled remotely', 'AbortError');
+        }
+        progress('Finding a loop…');
+        const result = await search(network, settings, searchController.signal, progress, {
+          strategy: 'winding',
+          limits: { expansions: 1_800_000, timeMs: localTimeoutMs },
+        });
+        return {
+          route: result.route,
+          metrics: {
+            coverage: network.coverage.kind,
+            network: network.timing,
+            worker: result.timing,
+            transferMs: result.transferMs,
+            searchStrategy: 'winding',
+            coverageStrategy: 'hybrid-small',
+          },
+        };
+      })().then(finishLocalOk, finishLocalErr);
+    }
+  }
+
+  hedgeTimer = setTimeout(() => startRemote('Routing the circle…'), hedgeDelayMs);
+
+  try {
+    while (true) {
+      if (signal.aborted) {
+        throw signal.reason ?? new DOMException('Cancelled', 'AbortError');
+      }
+
+      if (localOutcome?.ok) {
+        const localResult = localOutcome.value;
+        const trueRadius = settings.circleRadiusM ?? localResult.route.circleRadiusM;
+        const meanRadialErr = (localResult.route.radialDeviation?.meanAbsoluteM ?? Infinity) / Math.max(1, trueRadius);
+        const acceptDirect = !localResult.route.distanceNotice || (meanRadialErr <= 0.16 && localResult.route.repeated <= 0.08);
+        if (acceptDirect) {
+          settled = true;
+          remoteController.abort(new DOMException('Local winding route completed.', 'AbortError'));
           return {
-            route: remote.route,
-            source: 'ors',
-            metrics: {
-              source: 'ors-preferred',
-              localElapsedMs,
-              localRoundness: localResult.route.roundness,
-              localRadialError: meanRadialErr,
-              requests: remote.requests,
-              providerRequests: remote.providerRequests,
-              score: remote.score,
-            },
+            route: localResult.route,
+            source: 'winding',
+            metrics: { source: 'winding', localElapsedMs, ...localResult.metrics },
+          };
+        }
+
+        if (!remoteOutcome) {
+          startRemote('Comparing with hosted routing…');
+        } else {
+          settled = true;
+          if (remoteOutcome.ok) {
+            const remote = remoteOutcome.value;
+            const preferRemote = !remote.route.distanceNotice || (remote.score.radialError + remote.route.repeated < meanRadialErr + localResult.route.repeated);
+            if (preferRemote) {
+              return {
+                route: remote.route,
+                source: 'ors',
+                metrics: {
+                  source: 'ors-preferred',
+                  localElapsedMs,
+                  localRoundness: localResult.route.roundness,
+                  localRadialError: meanRadialErr,
+                  requests: remote.requests,
+                  providerRequests: remote.providerRequests,
+                  score: remote.score,
+                },
+              };
+            }
+          }
+          return {
+            route: localResult.route,
+            source: 'winding',
+            metrics: { source: 'winding', localElapsedMs, ...localResult.metrics },
           };
         }
       }
-    } catch (error) {
-      if (signal.aborted) throw error;
+
+      if (remoteOutcome?.ok && (!localOutcome || !localOutcome.ok)) {
+        settled = true;
+        searchController.abort(new DOMException('Settled remotely', 'AbortError'));
+        const remote = remoteOutcome.value;
+        const localDone = Boolean(localOutcome && !localOutcome.ok);
+        if (localDone) {
+          clearTimeout(bgTimer);
+          bgController.abort();
+        }
+        const elapsedMs = Math.round(performance.now() - started);
+        const fallback = localOutcome && !localOutcome.ok ? classifyFallback(localOutcome.error) : undefined;
+        remote.route.notes.push(
+          localDone
+            ? 'Used hosted routing fallback after local corridor search did not complete.'
+            : 'Used hosted routing fallback after local map download exceeded the fast budget.',
+        );
+        return {
+          route: remote.route,
+          source: 'ors',
+          metrics: localDone
+            ? {
+                source: 'ors-fallback',
+                fallbackReason: fallback!.fallbackReason,
+                fallbackDetail: fallback!.fallbackDetail,
+                localElapsedMs,
+                totalElapsedMs: elapsedMs,
+                requests: remote.requests,
+                providerRequests: remote.providerRequests,
+                score: remote.score,
+              }
+            : {
+                source: 'ors-hedged',
+                hedgeDelayMs,
+                localElapsedMs: elapsedMs,
+                requests: remote.requests,
+                providerRequests: remote.providerRequests,
+                score: remote.score,
+              },
+        };
+      }
+
+      if (localOutcome && !localOutcome.ok && !remoteStarted) {
+        clearTimeout(bgTimer);
+        startRemote('Routing the circle…');
+      }
+
+      if (remoteOutcome && !remoteOutcome.ok) {
+        const localDone = Boolean(localOutcome && !localOutcome.ok);
+        if (localDone || rescueTimedOut) {
+          settled = true;
+          clearTimeout(bgTimer);
+          bgController.abort();
+          searchController.abort();
+          if (remoteOutcome.remote) throw new HybridFailure(remoteOutcome.remote);
+          throw remoteOutcome.error instanceof Error ? remoteOutcome.error : new Error('Routing service is unavailable.');
+        }
+        if (!rescueTimer) {
+          const remainingRescue = Math.max(0, localTimeoutMs - (performance.now() - started));
+          rescueTimer = setTimeout(() => {
+            rescueTimedOut = true;
+            searchController.abort(new Error('Local corridor search timed out.'));
+            notify();
+          }, remainingRescue);
+        }
+      }
+
+      await new Promise<void>(resolve => { wake = resolve; });
     }
-
-    return {
-      route: localResult.route,
-      source: 'winding',
-      metrics: { source: 'winding', localElapsedMs, ...localResult.metrics },
-    };
+  } finally {
+    clearTimeout(hedgeTimer);
+    clearTimeout(rescueTimer);
+    signal.removeEventListener('abort', onUserAbort);
+    if (signal.aborted) {
+      clearTimeout(bgTimer);
+      bgController.abort(signal.reason);
+      searchController.abort(signal.reason);
+      remoteController.abort(signal.reason);
+    }
   }
-
-  if (signal.aborted) {
-    throw localError ?? new DOMException('Cancelled', 'AbortError');
-  }
-
-  const fallback = classifyFallback(localError);
-  progress('Routing the circle…');
-  const remote = await requestRemote(settings, requestId, signal);
-  if (signal.aborted || remote.status === 'cancelled') {
-    throw signal.reason ?? new DOMException('Cancelled', 'AbortError');
-  }
-  if (remote.status === 'ok') {
-    remote.route.notes.push('Used hosted routing fallback after local corridor search did not complete.');
-    return {
-      route: remote.route,
-      source: 'ors',
-      metrics: {
-        source: 'ors-fallback',
-        fallbackReason: fallback.fallbackReason,
-        fallbackDetail: fallback.fallbackDetail,
-        localElapsedMs,
-        requests: remote.requests,
-        providerRequests: remote.providerRequests,
-        score: remote.score,
-      },
-    };
-  }
-  throw new HybridFailure(remote);
 }

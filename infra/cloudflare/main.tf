@@ -113,19 +113,17 @@ resource "cloudflare_workers_deployment" "routing" {
   account_id  = var.account_id
   script_name = cloudflare_worker.routing.name
   strategy    = "percentage"
-  versions    = [{ version_id = cloudflare_worker_version.routing.id, percentage = 100 }]
-  lifecycle { create_before_destroy = true }
-}
-resource "cloudflare_workers_deployment" "release" {
-  for_each    = local.releases
-  account_id  = var.account_id
-  script_name = cloudflare_worker.routing.name
-  strategy    = "percentage"
   versions = [{
-    version_id = contains(local.candidates, each.key) ? cloudflare_worker_version.candidate[each.key].id : cloudflare_worker_version.routing.id
+    version_id = contains(local.candidates, var.release_stage) ? cloudflare_worker_version.candidate[var.release_stage].id : cloudflare_worker_version.routing.id
     percentage = 100
   }]
   lifecycle { create_before_destroy = true }
+}
+removed {
+  from = cloudflare_workers_deployment.release
+  lifecycle {
+    destroy = false
+  }
 }
 resource "cloudflare_workers_script_subdomain" "routing" {
   account_id       = var.account_id

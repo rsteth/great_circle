@@ -210,7 +210,7 @@ it('planHybridLoop uses Tier 2.1 locally with zero ORS calls, falls back to ORS 
   expect(remoteNever).not.toHaveBeenCalled();
 });
 
-it('planHybridLoop uses hybrid-small coverage, single-request budget, and allows >14s Overpass responses', async () => {
+it('planHybridLoop hedges ORS at 2.5s on slow Overpass (<10s), warms cache in background, and short-circuits errors', async () => {
   vi.useFakeTimers();
   try {
     const settings = changeCircle(circleFixture().settings, { radiusM: 500, bearing: 90 });
@@ -230,35 +230,132 @@ it('planHybridLoop uses hybrid-small coverage, single-request budget, and allows
       radialDeviation: { minM: 490, maxM: 510, meanAbsoluteM: 10 },
       searchStrategy: 'winding',
     };
+    const fakeNetwork = {
+      data: ring,
+      cached: false,
+      datasetId: 'fake-1',
+      sourceCoverage: initialCoverage(settings, 'hybrid-small'),
+      coverage: initialCoverage(settings, 'hybrid-small'),
+      timing: { fetchMs: 25_000, parseMs: 5, bytes: 1000, cacheHit: false, elements: 10, queryAreaM2: 1, queryVertices: 1 },
+    };
 
-    let receivedOptions: Record<string, unknown> | undefined;
-    const remoteUnused = vi.fn();
-    const promise = planHybridLoop(
+    // 1. Fast local (< 2.5s) wins directly with zero remote ORS calls.
+    const unusedRemote = vi.fn();
+    const fastPromise = planHybridLoop(
       settings,
-      'hybrid-25s',
+      'hybrid-fast-local',
       new AbortController().signal,
       () => {},
-      async () => { throw new Error('unused search'); },
+      async () => ({ route: localRoute, timing: {} as never, transferMs: 0 }),
       {
-        planLocal: async (_s, localSignal, _progress, _search, options) => {
-          receivedOptions = options as Record<string, unknown>;
+        load: async () => fakeNetwork,
+        requestRemote: unusedRemote,
+      },
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    const fast = await fastPromise;
+    expect(fast.source).toBe('winding');
+    expect(unusedRemote).not.toHaveBeenCalled();
+
+    // 2. Slow Overpass (25s) triggers ORS hedge at 2.5s, resolves in 4.0s (<10s) as ors-hedged,
+    //    skips search(), and allows Overpass load() to finish warming cache in the background.
+    let loadCompleted = false;
+    const searchNeverCalled = vi.fn();
+    const hedgedRemote = vi.fn().mockImplementation(async (_s, id, sig) => {
+      await new Promise<void>((resolve, reject) => {
+        const t = setTimeout(resolve, 1_500);
+        sig.addEventListener('abort', () => { clearTimeout(t); reject(sig.reason); }, { once: true });
+      });
+      return {
+        status: 'ok' as const,
+        requestId: id,
+        requests: 1,
+        providerRequests: 1,
+        score: { lengthM: 3142, distanceError: 0.01, roundness: 0.85, radialError: 0.04, angularCoverage: 1, winding: 1, retraced: 0, snapM: 0 },
+        route: { ...localRoute, notes: [] },
+      };
+    });
+    const hedgedPromise = planHybridLoop(
+      settings,
+      'hybrid-hedged',
+      new AbortController().signal,
+      () => {},
+      searchNeverCalled,
+      {
+        load: async (_s, sig) => {
           await new Promise<void>((resolve, reject) => {
-            const t = setTimeout(resolve, 25_000);
-            localSignal.addEventListener('abort', () => { clearTimeout(t); reject(localSignal.reason); }, { once: true });
+            const t = setTimeout(() => { loadCompleted = true; resolve(); }, 25_000);
+            sig.addEventListener('abort', () => { clearTimeout(t); reject(sig.reason); }, { once: true });
           });
-          return { route: localRoute, timing: {} as never, transferMs: 0, metrics: { coverage: 'disk' } as never };
+          return fakeNetwork;
         },
-        requestRemote: remoteUnused,
+        requestRemote: hedgedRemote,
       },
     );
 
-    await vi.advanceTimersByTimeAsync(25_000);
-    const result = await promise;
-    expect(result.source).toBe('winding');
-    expect(remoteUnused).not.toHaveBeenCalled();
-    expect(receivedOptions?.coverageStrategy).toBe('hybrid-small');
-    expect(receivedOptions?.searchStrategy).toBe('winding');
-    expect((receivedOptions?.budget as { remainingRequests: number })?.remainingRequests).toBe(1);
+    await vi.advanceTimersByTimeAsync(2_400);
+    expect(hedgedRemote).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_700);
+    const hedged = await hedgedPromise;
+    expect(hedged.source).toBe('ors');
+    expect(hedged.metrics.source).toBe('ors-hedged');
+    expect(hedged.metrics.hedgeDelayMs).toBe(2_500);
+    expect(hedged.metrics.localElapsedMs).toBeLessThan(10_000);
+    expect(hedged.route.notes.join(' ')).toContain('exceeded the fast budget');
+    expect(hedgedRemote).toHaveBeenCalledTimes(1);
+    expect(loadCompleted).toBe(false);
+    await vi.advanceTimersByTimeAsync(21_500);
+    expect(loadCompleted).toBe(true);
+    expect(searchNeverCalled).not.toHaveBeenCalled();
+
+    // 3. Immediate Overpass error (<2.5s) starts ORS without waiting for hedgeDelayMs.
+    const immediateRemote = vi.fn().mockResolvedValue({
+      status: 'ok' as const,
+      requestId: 'hybrid-err-fast',
+      requests: 1,
+      providerRequests: 1,
+      score: { lengthM: 3142, distanceError: 0.01, roundness: 0.85, radialError: 0.04, angularCoverage: 1, winding: 1, retraced: 0, snapM: 0 },
+      route: { ...localRoute, notes: [] },
+    });
+    const errFast = await planHybridLoop(
+      settings,
+      'hybrid-err-fast',
+      new AbortController().signal,
+      () => {},
+      async () => { throw new Error('unused'); },
+      {
+        load: async () => { throw new Error('The map service is busy or rate-limited (HTTP 502).'); },
+        requestRemote: immediateRemote,
+      },
+    );
+    expect(errFast.source).toBe('ors');
+    expect(errFast.metrics.source).toBe('ors-fallback');
+    expect(immediateRemote).toHaveBeenCalledTimes(1);
+
+    // 4. User abort cancels background load and hedged remote cleanly without falling back.
+    const ac = new AbortController();
+    let loadAborted = false;
+    let remoteAborted = false;
+    const abortingPromise = planHybridLoop(
+      settings,
+      'hybrid-user-abort',
+      ac.signal,
+      () => {},
+      async () => { throw new Error('unused'); },
+      {
+        load: async (_s, sig) => new Promise((_r, reject) => {
+          sig.addEventListener('abort', () => { loadAborted = true; reject(sig.reason); }, { once: true });
+        }),
+        requestRemote: async (_s, _id, sig) => new Promise((_r, reject) => {
+          sig.addEventListener('abort', () => { remoteAborted = true; reject(sig.reason); }, { once: true });
+        }),
+      },
+    );
+    await vi.advanceTimersByTimeAsync(2_600);
+    ac.abort(new DOMException('Cancelled', 'AbortError'));
+    await expect(abortingPromise).rejects.toThrow();
+    expect(loadAborted).toBe(true);
+    expect(remoteAborted).toBe(true);
   } finally {
     vi.useRealTimers();
   }
