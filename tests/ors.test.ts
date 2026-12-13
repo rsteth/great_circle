@@ -16,7 +16,7 @@ function response(g = geometry()) { return { type: 'FeatureCollection', features
 it('uses the new ORS endpoint, server auth, lon/lat ordered closure, no retry, faithful licensed GPX', async () => {
  const client = vi.fn().mockResolvedValue(Response.json(response())), provider = createOrsProvider('unit-test-key-not-real', client), result = await createLoopPlanner(provider)({ requestId: 'one', settings }, new AbortController().signal);
  expect(result.status).toBe('ok'); expect(client).toHaveBeenCalledTimes(1); expect(client.mock.calls[0][0]).toBe(ORS_ENDPOINT); expect(ORS_ENDPOINT).toContain('api.heigit.org');
- const init = client.mock.calls[0][1], body = JSON.parse(init.body); expect(init.headers.Authorization).toBe('unit-test-key-not-real'); expect(body.coordinates).toHaveLength(9); expect(body.coordinates[0]).toEqual(body.coordinates.at(-1)); expect(body.coordinates[0][0]).toBeCloseTo(settings.start.lon); expect(body.geometry_simplify).toBe(false);
+ const init = client.mock.calls[0][1], body = JSON.parse(init.body); expect(init.headers.Authorization).toBe('unit-test-key-not-real'); expect(body.continue_straight).toBe(true); expect(body.coordinates).toHaveLength(9); expect(body.coordinates[0]).toEqual(body.coordinates.at(-1)); expect(body.coordinates[0][0]).toBeCloseTo(settings.start.lon); expect(body.geometry_simplify).toBe(false);
  if (result.status !== 'ok') throw new Error('Expected valid loop'); expect(result.providerRequests).toBe(1); expect(result.route.points).toEqual(geometry().points);
  const xml = toGpx(result.route); expect(xml).toContain('CC BY-SA 4.0'); expect(xml).toContain('HeiGIT'); expect(xml).toContain('https://creativecommons.org/licenses/by-sa/4.0/'); expect(xml.match(/<trkpt /g)).toHaveLength(65); expect(xml).not.toContain('unit-test-key');
 });
@@ -106,4 +106,63 @@ it('both direction attempts require a distinct valid lease before their sends', 
  await vi.advanceTimersByTimeAsync(1600); const result = await pending;
  expect(result.status).toBe('unroutable'); expect(client).toHaveBeenCalledTimes(2); expect(reserve).toHaveBeenCalledTimes(2);
  expect(reserve.mock.invocationCallOrder[0]).toBeLessThan(client.mock.invocationCallOrder[0]); expect(client.mock.invocationCallOrder[0]).toBeLessThan(reserve.mock.invocationCallOrder[1]); expect(reserve.mock.invocationCallOrder[1]).toBeLessThan(client.mock.invocationCallOrder[1]);
+});
+it('uses adaptive 12/16-sector rings at larger radii, shifts phase on unroutable pins, and picks rounder CW vs CCW', async () => {
+ vi.useFakeTimers();
+ const { bearingTo } = await import('../src/circle');
+ const { ProviderFailure } = await import('../src/loop/types');
+
+ // 1. Adaptive sector counts: 8 (<=1.5 km), 12 (<=4 km), 16 (>4 km).
+ for (const [radiusM, expectedCoords] of [[1500, 9], [2500, 13], [5000, 17]] as const) {
+  const s = changeCircle(settings, { radiusM, bearing: 90 });
+  const points = Array.from({ length: 65 }, (_, i) => pointOnCircle(s.center, radiusM, 90 + i * 360 / 64));
+  points[64] = { ...points[0] };
+  const route = vi.fn().mockResolvedValue({
+   points,
+   distanceM: trackLength(points),
+   waypoints: Array.from({ length: expectedCoords }, (_, i) => Math.round(i * 64 / (expectedCoords - 1))),
+   surface: [[0, 64, 3]],
+  });
+  const res = await createLoopPlanner({ route })({ requestId: `sectors-${radiusM}`, settings: s }, new AbortController().signal);
+  expect(res.status).toBe('ok');
+  expect(route.mock.calls[0][0]).toHaveLength(expectedCoords);
+ }
+
+ // 2. Phase-shifted retry after unroutable Attempt 1 keeps Start pinned at [0] and [-1] while shifting intermediate pins.
+ const s2500 = changeCircle(settings, { radiusM: 2500, bearing: 90 });
+ const shiftedPts = Array.from({ length: 73 }, (_, i) => pointOnCircle(s2500.center, 2500, 90 - i * 360 / 72));
+ shiftedPts[72] = { ...shiftedPts[0] };
+ const phaseRoute = vi.fn()
+  .mockRejectedValueOnce(new ProviderFailure('unroutable', 'Pin in water'))
+  .mockResolvedValueOnce({
+   points: shiftedPts,
+   distanceM: trackLength(shiftedPts),
+   waypoints: [0, ...Array.from({ length: 12 }, (_, i) => Math.round((i + 0.5) * 6)), 72],
+   surface: [[0, 72, 3]],
+  });
+ const phasePending = createLoopPlanner({ route: phaseRoute })({ requestId: 'phase-shift', settings: s2500 }, new AbortController().signal);
+ await vi.advanceTimersByTimeAsync(1600);
+ const phaseRes = await phasePending;
+ expect(phaseRes.status).toBe('ok');
+ expect(phaseRoute).toHaveBeenCalledTimes(2);
+ expect(phaseRoute.mock.calls[0][0]).toHaveLength(13);
+ expect(phaseRoute.mock.calls[1][0]).toHaveLength(14);
+ expect(phaseRoute.mock.calls[1][0][0]).toEqual(s2500.start);
+ expect(phaseRoute.mock.calls[1][0].at(-1)).toEqual(s2500.start);
+ expect(bearingTo(s2500.center, phaseRoute.mock.calls[1][0][1])).toBeCloseTo(75, 1);
+
+ // 3. Evaluates CCW when CW is in-tolerance but jagged (radialError > 0.12), selecting the rounder CCW loop.
+ const cwJagged = Array.from({ length: 65 }, (_, i) => pointOnCircle(settings.center, i % 2 ? 1200 : 800, 90 + i * 360 / 64));
+ cwJagged[0] = { ...settings.start }; cwJagged[64] = { ...settings.start };
+ const ccwClean = geometry(1000); ccwClean.points.reverse();
+ const bothRoute = vi.fn()
+  .mockResolvedValueOnce({ points: cwJagged, distanceM: trackLength(cwJagged), waypoints: Array.from({ length: 9 }, (_, i) => i * 8), surface: [[0, 64, 3]] })
+  .mockResolvedValueOnce({ ...ccwClean, distanceM: trackLength(ccwClean.points), surface: [[0, 64, 3]] });
+ const bothPending = createLoopPlanner({ route: bothRoute })({ requestId: 'cw-ccw-rank', settings: { ...settings, tolerance: 0.3 } }, new AbortController().signal);
+ await vi.advanceTimersByTimeAsync(1600);
+ const bothRes = await bothPending;
+ expect(bothRoute).toHaveBeenCalledTimes(2);
+ expect(bothRes.status).toBe('ok');
+ if (bothRes.status !== 'ok') throw new Error();
+ expect(bothRes.score.radialError).toBeLessThan(0.05);
 });

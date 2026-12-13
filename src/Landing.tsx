@@ -78,7 +78,7 @@ export default function Landing() {
     </main>
     <footer>
       <p><span className="footer-dot" /> Approximate routes. Check access and conditions before riding.</p>
-      <p className="routing-attribution">{ROUTING_MODE === 'ors' && <><a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">Routing © openrouteservice.org by HeiGIT</a> · </>}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Map data © OpenStreetMap contributors</a></p>
+      <p className="routing-attribution">{ROUTING_MODE !== 'legacy' && <><a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">Routing © openrouteservice.org by HeiGIT</a> · </>}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">Map data © OpenStreetMap contributors</a></p>
     </footer>
   </div>;
 }

@@ -39,14 +39,15 @@ export class RoutingEngine {
         }
       }
       timing.graphMs = performance.now() - started;
-      const run = (strategy: 'nearest' | 'joint', pinnedStartId = options.pinnedStartId): Route => {
+      const run = (strategy: 'nearest' | 'joint' | 'winding', pinnedStartId = options.pinnedStartId): Route => {
         if (exhausted()) throw new Error(searchLimitMessage);
-        progress(strategy === 'nearest' ? 'Finding a loop…' : 'Trying a more flexible loop on the same roads…');
+        progress(strategy === 'nearest' ? 'Finding a loop…' : strategy === 'winding' ? 'Tracing the circular path…' : 'Trying a more flexible loop on the same roads…');
         const stageStarted = performance.now(), before = budget.remaining;
         const stage: SolveTiming = { graphMs: 0, graphCached: true, snapComponentMs: 0, searchMs: 0, totalMs: 0, anchorNodeProjections: 0, pathExpansions: 0 };
         let status: 'success' | 'no-loop' | 'limit' | 'error' = 'error', startNodeId = pinnedStartId;
         try {
-          const route = solve(this.data!, settings, message => progress(`${strategy === 'nearest' ? 'Quick' : 'Flexible'} search · ${message}`), { graph: entry!.graph, timing: stage, strategy, pinnedStartId, budget });
+          const prefix = strategy === 'nearest' ? 'Quick' : strategy === 'winding' ? 'Circular' : 'Flexible';
+          const route = solve(this.data!, settings, message => progress(`${prefix} search · ${message}`), { graph: entry!.graph, timing: stage, strategy, pinnedStartId, budget });
           startNodeId = route.startNodeId; status = 'success'; return route;
         } catch (error) {
           if (error instanceof NoLoopError || error instanceof CoverageGapError) { status = exhausted() ? 'limit' : 'no-loop'; startNodeId = error.startNodeId; }
@@ -60,6 +61,38 @@ export class RoutingEngine {
         }
       };
       const strategy = options.strategy ?? 'hybrid';
+      if (strategy === 'winding') {
+        try {
+          const route = run('winding');
+          if (!route.distanceNotice || exhausted()) return { route, timing };
+          try {
+            const jointRoute = run('joint', options.pinnedStartId ?? route.startNodeId);
+            if (!jointRoute.distanceNotice) {
+              jointRoute.notes.push('Found an in-tolerance loop with flexible search.');
+              return { route: jointRoute, timing };
+            }
+            return { route, timing };
+          } catch (jointError) {
+            if (exhausted() && !route) throw new Error(searchLimitMessage);
+            if (jointError instanceof NoLoopError || jointError instanceof CoverageGapError || exhausted()) return { route, timing };
+            throw jointError;
+          }
+        } catch (windingError) {
+          if (!(windingError instanceof NoLoopError || windingError instanceof CoverageGapError) || windingError.startNodeId === undefined) throw windingError;
+          if (exhausted()) throw new Error(searchLimitMessage);
+          try {
+            const route = run('joint', options.pinnedStartId ?? windingError.startNodeId);
+            route.notes.push('Found with flexible search after circular winding search found no acceptable loop on these roads.');
+            return { route, timing };
+          } catch (jointError) {
+            if (exhausted()) throw new Error(searchLimitMessage);
+            if (!(jointError instanceof NoLoopError || jointError instanceof CoverageGapError)) throw jointError;
+            if (windingError instanceof CoverageGapError) throw windingError;
+            if (jointError instanceof CoverageGapError) throw new NoLoopError('No acceptable loop found after circular and flexible search on the downloaded roads. Move the circle or Start, or choose a smaller circle. Wider detours remain unknown.', windingError.startNodeId);
+            throw jointError;
+          }
+        }
+      }
       if (strategy !== 'hybrid') return { route: run(strategy), timing };
       try { return { route: run('nearest'), timing }; }
       catch (nearestError) {

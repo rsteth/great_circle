@@ -11,7 +11,8 @@ import useMobileLayout from './useMobileLayout';
 import { bearingTo, changeCircle, circleRadius } from './circle';
 import { toGpx } from './routing/gpx';
 import { comparisonOptions } from './routing/strategies';
-import { requestLoop, ROUTING_MODE } from './loop/client';
+import { effectiveRoutingMode, requestLoop, ROUTING_MODE } from './loop/client';
+import { HybridFailure, planHybridLoop } from './loop/hybrid';
 import { planRoute, PlanningFailure } from './routing/plan';
 import { SearchClient } from './routing/searchClient';
 import { validateSettings } from './routing/solve';
@@ -82,8 +83,9 @@ export default function App() {
     abort.current = controller;
     setBusy(true); setRoute(undefined); setError(''); setDownloaded(false);
     setStatus('Loading roads & paths…');
+    const mode = effectiveRoutingMode();
     try {
-      if (ROUTING_MODE === 'ors') {
+      if (mode === 'ors') {
         setStatus('Routing the circle…');
         const result = await requestLoop(settings, String(id), controller.signal);
         if (controller.signal.aborted || id !== requestSequence.current) return;
@@ -92,7 +94,16 @@ export default function App() {
         else { setError(result.message + (result.retryAfterSeconds ? ` Wait at least ${result.retryAfterSeconds} seconds.` : '')); setStatus(result.status === 'unavailable' ? 'Routing unavailable.' : result.status === 'cancelled' ? 'Cancelled.' : result.status === 'shape-tolerance' ? 'Circle fit unavailable.' : 'No loop found.'); }
         setBusy(false); abort.current = null; return;
       }
-      const result = await planRoute(settings, controller.signal, message => { if (!controller.signal.aborted && id === requestSequence.current) setStatus(message); }, searchClient.current!.search, comparisonOptions(window.location.search));
+      if (mode === 'hybrid') {
+        const result = await planHybridLoop(settings, String(id), controller.signal, message => { if (!controller.signal.aborted && id === requestSequence.current) setStatus(message); }, searchClient.current!.search);
+        if (controller.signal.aborted || id !== requestSequence.current) return;
+        performance.clearMeasures('great-circle-generation');
+        performance.measure('great-circle-generation', { start: generationStarted, detail: { ...result.metrics, totalMs: performance.now() - generationStarted } });
+        setRoute(result.route); setStatus(result.route.distanceNotice ? 'Larger loop found.' : 'Loop found.');
+        setBusy(false); abort.current = null; return;
+      }
+      const searchOptions = mode === 'winding' ? { ...comparisonOptions(window.location.search), searchStrategy: 'winding' as const } : comparisonOptions(window.location.search);
+      const result = await planRoute(settings, controller.signal, message => { if (!controller.signal.aborted && id === requestSequence.current) setStatus(message); }, searchClient.current!.search, searchOptions);
       if (controller.signal.aborted || id !== requestSequence.current) return;
       performance.clearMeasures('great-circle-generation');
       performance.measure('great-circle-generation', { start: generationStarted, detail: { ...result.metrics, totalMs: performance.now() - generationStarted } });
@@ -100,12 +111,18 @@ export default function App() {
       setBusy(false); abort.current = null;
     } catch (cause) {
       if (controller.signal.aborted || id !== requestSequence.current) return;
+      if (cause instanceof HybridFailure) {
+        setError(cause.message);
+        setBusy(false); abort.current = null;
+        setStatus(cause.remote.status === 'unavailable' ? 'Routing unavailable.' : cause.remote.status === 'cancelled' ? 'Cancelled.' : cause.remote.status === 'shape-tolerance' ? 'Circle fit unavailable.' : 'No loop found.');
+        return;
+      }
       setError(cause instanceof Error ? cause.message : 'Couldn’t load map data. Try again.');
       if (cause instanceof PlanningFailure) {
         performance.clearMeasures('great-circle-generation');
         performance.measure('great-circle-generation', { start: generationStarted, detail: { ...cause.metrics, outcome: 'error', phase: cause.phase, totalMs: performance.now() - generationStarted } });
       }
-      setBusy(false); abort.current = null; setStatus(ROUTING_MODE === 'ors' ? 'Routing unavailable.' : cause instanceof PlanningFailure && cause.phase === 'search' ? (cause.message.startsWith('Search stopped') ? 'Search stopped.' : 'No loop found.') : cause instanceof PlanningFailure && cause.phase === 'budget' ? 'Planning stopped.' : cause instanceof PlanningFailure && cause.metrics.mapFailure ? 'Map service error.' : 'Map download stopped.');
+      setBusy(false); abort.current = null; setStatus(mode === 'ors' ? 'Routing unavailable.' : cause instanceof PlanningFailure && cause.phase === 'search' ? (cause.message.startsWith('Search stopped') ? 'Search stopped.' : 'No loop found.') : cause instanceof PlanningFailure && cause.phase === 'budget' ? 'Planning stopped.' : cause instanceof PlanningFailure && cause.metrics.mapFailure ? 'Map service error.' : 'Map download stopped.');
     }
   }
   function download() {
@@ -150,12 +167,12 @@ export default function App() {
           <div className="dock-scale"><fieldset disabled={busy}>{scaleControls}</fieldset></div>
           {route && <div ref={dockResult} className="dock-result"><strong>{(route.lengthM / 1000).toFixed(2)} km <small>{route.distanceNotice ? 'larger closed loop' : 'closed loop'}</small></strong><button type="button" className="export-button" onClick={download}><ArrowDownToLine size={17} />{downloaded ? 'Download again' : 'Download GPX'}</button></div>}
         </section>}
-        {error && <div ref={errorBox} className="error-box" role="alert"><Flag size={18} /><div><strong>{status === 'Routing unavailable.' || status === 'Map service error.' || status === 'Map download stopped.' ? (ROUTING_MODE === 'ors' ? 'Routing unavailable.' : 'Road download failed.') : 'Couldn’t make a loop.'}</strong><p>{error}</p></div></div>}
+        {error && <div ref={errorBox} className="error-box" role="alert"><Flag size={18} /><div><strong>{status === 'Routing unavailable.' || status === 'Map service error.' || status === 'Map download stopped.' ? (status === 'Routing unavailable.' ? 'Routing unavailable.' : 'Road download failed.') : 'Couldn’t make a loop.'}</strong><p>{error}</p></div></div>}
         <div className="metrics" aria-label="Route metrics"><div><span>Distance</span><strong>{route ? (route.lengthM / 1000).toFixed(2) : '—'} <small>km</small></strong></div><div><span>From target</span><strong>{route ? `${route.error < 0.005 ? '' : route.lengthM > settings.targetKm * 1000 ? '+' : '−'}${(route.error * 100).toFixed(1)}` : '—'} <small>%</small></strong></div><div><span>Repeated</span><strong>{route ? Math.round(route.repeated * 100) : '—'} <small>%</small></strong></div><div><span>Net displacement</span><strong>{route ? 0 : '—'} <small>m</small></strong></div></div>
         <div className="route-bottom">{route ? <>{!mobile && <div className="export-heading"><span className="export-icon"><RouteIcon size={22} /></span><div><h2>Save your route</h2><p>For your cycling app or GPS.</p></div><button className="export-button" onClick={download}>{downloaded ? <Check size={17} /> : <ArrowDownToLine size={17} />}{downloaded ? 'Download again' : 'Download GPX'}</button></div>}<div className="route-notes">{route.snapM > 25 && <p>Start moved {Math.round(route.snapM)} m to a mapped route. Getting there isn’t included.</p>}<details><summary>Route details</summary><p>Roundness: {Math.round(route.roundness * 100)}/100 · {route.candidates} loops compared · {route.points.length.toLocaleString()} track points.</p><p>The circle is a guide. Distance and shape follow mapped roads.</p>{route.radialDeviation && <p>Distance from center: {Math.round(route.radialDeviation.minM)}–{Math.round(route.radialDeviation.maxM)} m. Average departure from target radius: {Math.round(route.radialDeviation.meanAbsoluteM)} m.</p>}<p>No elevation or turn-by-turn directions.</p>{route.notes.filter(note => !note.startsWith('Start snapped')).map(note => <p key={note}>{note}</p>)}{route.dataTimestamp && <p className="data-time">Map updated: {new Date(route.dataTimestamp).toLocaleString()}</p>}</details></div></> : <div className="empty-state"><span className="empty-orbit" aria-hidden="true"><i /></span><div><h2>Your loop will appear here.</h2><button className="text-button" disabled={busy} onClick={() => update(exampleSettings())}><RotateCcw size={13} /> Vancouver example</button></div></div>}</div>
       </section>
     </main>
     {mobile && <SettingsDrawer open={drawerOpen} onClose={closeDrawer} trigger={drawerReturn} focusId={drawerFocus}>{secondaryFields}</SettingsDrawer>}
-    <footer><p><span className="footer-dot" /> Approximate routes. Check access and conditions before riding.</p>{ROUTING_MODE === 'ors' && <p className="routing-attribution"><a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">Routing © openrouteservice.org by HeiGIT</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p>}<details><summary>About routes <ChevronDown size={13} /></summary><div><p>Loops won’t be perfect circles. Map errors, missing tags and closures can affect access. Some restrictions exclude roads.</p><p>Locate me is temporarily unavailable; this app does not access your device location. Place searches go to Photon; your chosen area and Start go to the routing service when you generate. Requests are rate-limited; the service may be busy.</p><p>{ROUTING_MODE === 'ors' && <>Routing © HeiGIT / openrouteservice · results CC BY-SA 4.0. </>}Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors · ODbL</a>.</p></div></details></footer>
+    <footer><p><span className="footer-dot" /> Approximate routes. Check access and conditions before riding.</p>{ROUTING_MODE !== 'legacy' && <p className="routing-attribution"><a href="https://openrouteservice.org/" target="_blank" rel="noreferrer">Routing © openrouteservice.org by HeiGIT</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p>}<details><summary>About routes <ChevronDown size={13} /></summary><div><p>Loops won’t be perfect circles. Map errors, missing tags and closures can affect access. Some restrictions exclude roads.</p><p>Locate me is temporarily unavailable; this app does not access your device location. Place searches go to Photon; your chosen area and Start go to the routing service when you generate. Requests are rate-limited; the service may be busy.</p><p>{ROUTING_MODE !== 'legacy' && <>Routing © HeiGIT / openrouteservice · results CC BY-SA 4.0. </>}Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors · ODbL</a>.</p></div></details></footer>
   </div>{busy && <GenerationOverlay status={status} onCancel={cancel} />}</>;
 }

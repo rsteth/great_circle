@@ -1,7 +1,13 @@
 import { distance } from '../routing/geo';
 import type { Settings } from '../routing/types';
 import type { LoopResult } from './types';
-export const ROUTING_MODE = import.meta.env.VITE_ROUTING_MODE === 'legacy' ? 'legacy' : 'ors';
+export type RoutingMode = 'hybrid' | 'ors' | 'legacy';
+export const ROUTING_MODE: RoutingMode = import.meta.env.VITE_ROUTING_MODE === 'legacy' ? 'legacy' : import.meta.env.VITE_ROUTING_MODE === 'ors' ? 'ors' : 'hybrid';
+export function effectiveRoutingMode(query = typeof window !== 'undefined' ? window.location.search : ''): RoutingMode | 'winding' {
+ const override = new URLSearchParams(query).get('routing');
+ if (override === 'ors' || override === 'legacy' || override === 'hybrid' || override === 'winding') return override;
+ return ROUTING_MODE;
+}
 export async function requestLoop(settings: Settings, requestId: string, signal: AbortSignal, client: typeof fetch = fetch): Promise<LoopResult> {
  const controller = new AbortController(), cancel = () => controller.abort(signal.reason); signal.addEventListener('abort', cancel, { once: true }); if (signal.aborted) cancel();
  const timer = setTimeout(() => controller.abort(new Error('Routing service took too long. Try later.')), 25000);

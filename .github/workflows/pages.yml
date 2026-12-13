@@ -42,7 +42,7 @@ jobs:
           node scripts/check-pages-routing.mjs
       - name: Typecheck and build static app
         env:
-          VITE_ROUTING_MODE: ors
+          VITE_ROUTING_MODE: hybrid
           VITE_LOOP_URL: ${{ vars.GREAT_CIRCLE_LOOP_URL }}
         run: npm run build
       - name: Upload static site

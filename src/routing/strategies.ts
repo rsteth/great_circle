@@ -1,5 +1,5 @@
 import type { SolveTiming } from './types';
-export type SearchStrategy = 'nearest' | 'joint' | 'hybrid';
+export type SearchStrategy = 'nearest' | 'joint' | 'hybrid' | 'winding';
 export type CoverageStrategy = 'corridor' | 'hybrid-small';
 export type SearchLimits = { expansions: number; timeMs: number };
 export type SearchBudget = { remaining: number; deadline: number };
@@ -19,7 +19,7 @@ export const searchLimitMessage = 'Local search reached its shared work/time lim
 export function comparisonOptions(query: string): { searchStrategy: SearchStrategy; coverageStrategy: CoverageStrategy } {
   const params = new URLSearchParams(query), search = params.get('routeSearch');
   return {
-    searchStrategy: search === 'nearest' || search === 'joint' ? search : 'hybrid' as const,
+    searchStrategy: search === 'nearest' || search === 'joint' || search === 'winding' ? search : 'hybrid' as const,
     coverageStrategy: params.get('roadCoverage') === 'hybrid-small' ? 'hybrid-small' as const : 'corridor' as const,
   };
 }

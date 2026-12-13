@@ -14,7 +14,7 @@ export function createOrsProvider(apiKey?: string, client: typeof fetch = fetch,
     const alert = (reason: 'ors_unavailable' | 'ors_timeout') => { if (!attempted || reported) return; reported = true; try { report?.(reason); } catch { /* An optional sink cannot affect routing. */ } };
     const timeout = () => alert('ors_timeout');
     try {
-      const init: RequestInit = { method: 'POST', redirect: 'error', headers: { Authorization: apiKey, 'Content-Type': 'application/json', Accept: 'application/geo+json' }, body: JSON.stringify({ coordinates: coordinates.map(point => [point.lon, point.lat]), preference: settings.style === 'quiet' ? 'recommended' : 'shortest', instructions: false, geometry_simplify: false, extra_info: ['surface'], radiuses: coordinates.map(() => 300), options: { avoid_features: ['ferries', 'steps'] } }), signal };
+      const init: RequestInit = { method: 'POST', redirect: 'error', headers: { Authorization: apiKey, 'Content-Type': 'application/json', Accept: 'application/geo+json' }, body: JSON.stringify({ coordinates: coordinates.map(point => [point.lon, point.lat]), preference: settings.style === 'quiet' ? 'recommended' : 'shortest', continue_straight: true, instructions: false, geometry_simplify: false, extra_info: ['surface'], radiuses: coordinates.map(() => 300), options: { avoid_features: ['ferries', 'steps'] } }), signal };
       const lease = await beforeSend?.(signal); signal.throwIfAborted();
       if (beforeSend && (!lease || !Number.isFinite(lease.expiresAt) || Date.now() >= lease.expiresAt)) throw new ProviderFailure('unavailable', 'Routing time budget reached. Try later.');
       attempted = true; signal.addEventListener('abort', timeout, { once: true });

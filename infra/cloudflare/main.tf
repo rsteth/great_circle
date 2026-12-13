@@ -95,7 +95,7 @@ resource "cloudflare_worker_version" "routing" {
   modules             = local.modules
   exports             = local.exports
   bindings            = local.bindings.closed
-  lifecycle { prevent_destroy = true }
+  lifecycle { create_before_destroy = true }
 }
 resource "cloudflare_worker_version" "candidate" {
   for_each            = local.candidates
@@ -107,14 +107,14 @@ resource "cloudflare_worker_version" "candidate" {
   modules             = local.modules
   exports             = local.exports
   bindings            = local.bindings[each.key]
-  lifecycle { prevent_destroy = true }
+  lifecycle { create_before_destroy = true }
 }
 resource "cloudflare_workers_deployment" "routing" {
   account_id  = var.account_id
   script_name = cloudflare_worker.routing.name
   strategy    = "percentage"
   versions    = [{ version_id = cloudflare_worker_version.routing.id, percentage = 100 }]
-  lifecycle { prevent_destroy = true }
+  lifecycle { create_before_destroy = true }
 }
 resource "cloudflare_workers_deployment" "release" {
   for_each    = local.releases
@@ -125,7 +125,7 @@ resource "cloudflare_workers_deployment" "release" {
     version_id = contains(local.candidates, each.key) ? cloudflare_worker_version.candidate[each.key].id : cloudflare_worker_version.routing.id
     percentage = 100
   }]
-  lifecycle { prevent_destroy = true }
+  lifecycle { create_before_destroy = true }
 }
 resource "cloudflare_workers_script_subdomain" "routing" {
   account_id       = var.account_id

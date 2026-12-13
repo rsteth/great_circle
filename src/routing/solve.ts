@@ -207,6 +207,144 @@ export function jointPaths(graph: Graph, start: number, center: Point, radius: n
   return complete;
 }
 
+function reusedPhysicalKeys(edges: Edge[]): Set<string> {
+  const seen = new Set<string>(), reused = new Set<string>();
+  for (const edge of edges) {
+    const key = physicalKey(edge);
+    if (seen.has(key)) reused.add(key);
+    seen.add(key);
+  }
+  return reused;
+}
+
+/**
+ * Finds closed loops around `center` without discrete waypoint anchors by
+ * running a 2-sheet unwrapped winding-angle Dijkstra (`theta in [-0.35pi, 2.35pi]`)
+ * weighted by continuous radial MSE and tangential alignment.
+ */
+export function windingPaths(
+  graph: Graph,
+  start: number,
+  center: Point,
+  guideRadius: number,
+  clockwise: boolean,
+  maxLengthM: number,
+  budget: Budget,
+): Edge[][] {
+  const nodeXY = new Map<number, [number, number]>();
+  for (const [id, point] of graph.nodes) nodeXY.set(id, xy(point, center));
+  const startXY = nodeXY.get(start);
+  if (!startXY || Math.hypot(startXY[0], startXY[1]) < guideRadius * 0.25) return [];
+
+  const allEdges: Edge[] = [];
+  const edgeIdx = new WeakMap<Edge, number>();
+  for (const edges of graph.edges.values()) {
+    for (const edge of edges) {
+      edgeIdx.set(edge, allEdges.length);
+      allEdges.push(edge);
+    }
+  }
+  const edgeCount = allEdges.length;
+  if (!edgeCount) return [];
+
+  const dir = clockwise ? -1 : 1;
+  const minR2 = (guideRadius * 0.25) ** 2;
+  const invR2 = 1 / (4 * guideRadius * guideRadius);
+  const dTheta = new Float64Array(edgeCount);
+  const baseCost = new Float64Array(edgeCount);
+  const blocked = new Uint8Array(edgeCount);
+
+  for (let i = 0; i < edgeCount; i++) {
+    const edge = allEdges[i];
+    const a = nodeXY.get(edge.from)!, b = nodeXY.get(edge.to)!;
+    const ax = a[0], ay = a[1], bx = b[0], by = b[1];
+    const dx = bx - ax, dy = by - ay, dd = dx * dx + dy * dy;
+    const t = dd > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / dd)) : 0;
+    const cx = ax + t * dx, cy = ay + t * dy;
+    if (cx * cx + cy * cy < minR2) { blocked[i] = 1; continue; }
+
+    dTheta[i] = dir * Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+    const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5;
+    const rm = Math.hypot(mx, my);
+    if (rm < 1) { blocked[i] = 1; continue; }
+
+    const ra = Math.hypot(ax, ay), rb = Math.hypot(bx, by);
+    const radErr2 = ((ra - guideRadius) ** 2 + 2 * (rm - guideRadius) ** 2 + (rb - guideRadius) ** 2) * invR2;
+    const segLen = Math.hypot(dx, dy);
+    let cosPsi = 0;
+    if (segLen > 0) {
+      const tx = (dir * -my) / rm, ty = (dir * mx) / rm;
+      cosPsi = Math.max(-1, Math.min(1, (dx * tx + dy * ty) / segLen));
+    }
+    baseCost[i] = edge.length * (edge.factor + 8 * radErr2 + 0.9 * (1 - cosPsi));
+  }
+
+  const MIN_THETA = -0.35 * Math.PI, MAX_THETA = 2.35 * Math.PI, CLOSE_THETA = 1.5 * Math.PI;
+  type State = { edge: Edge; idx: number; theta: number; length: number; parent?: State };
+
+  const runSingle = (firstEdge: Edge, penalized: Set<string> | null): Edge[] | null => {
+    const fIdx = edgeIdx.get(firstEdge);
+    if (fIdx === undefined || blocked[fIdx] || firstEdge.to === start) return null;
+    const fTheta = dTheta[fIdx];
+    if (fTheta < MIN_THETA || fTheta > MAX_THETA || firstEdge.length > maxLengthM) return null;
+
+    const costs = new Float64Array(edgeCount * 2).fill(Infinity);
+    const heap = new Heap<State>();
+    const fSid = fIdx * 2 + (fTheta >= Math.PI ? 1 : 0);
+    const fCost = baseCost[fIdx] + (penalized?.has(physicalKey(firstEdge)) ? 5 * firstEdge.length : 0);
+    costs[fSid] = fCost;
+    heap.push(fCost, { edge: firstEdge, idx: fIdx, theta: fTheta, length: firstEdge.length });
+
+    while (heap.size) {
+      const { cost, value: state } = heap.pop();
+      const sid = state.idx * 2 + (state.theta >= Math.PI ? 1 : 0);
+      if (cost !== costs[sid]) continue;
+      if (budget.remaining <= 0 || (budget.remaining % 512 === 0 && performance.now() >= budget.deadline)) throw new SearchLimit();
+      budget.remaining--;
+
+      if (state.edge.to === start) {
+        if (state.theta > CLOSE_THETA && turnAllowed(graph, state.edge, firstEdge)) {
+          const path: Edge[] = [];
+          let cursor: State | undefined = state;
+          while (cursor) { path.push(cursor.edge); cursor = cursor.parent; }
+          return path.reverse();
+        }
+        continue;
+      }
+
+      for (const next of graph.edges.get(state.edge.to) ?? []) {
+        const nIdx = edgeIdx.get(next)!;
+        if (blocked[nIdx]) continue;
+        if (!turnAllowed(graph, state.edge, next)) continue;
+        const nextTheta = state.theta + dTheta[nIdx];
+        if (nextTheta < MIN_THETA || nextTheta > MAX_THETA) continue;
+        if (next.to === start && nextTheta < CLOSE_THETA) continue;
+        const nextLen = state.length + next.length;
+        if (nextLen > maxLengthM) continue;
+        const nextCost = cost + baseCost[nIdx] + (penalized?.has(physicalKey(next)) ? 5 * next.length : 0);
+        const nSid = nIdx * 2 + (nextTheta >= Math.PI ? 1 : 0);
+        if (nextCost >= costs[nSid]) continue;
+        costs[nSid] = nextCost;
+        heap.push(nextCost, { edge: next, idx: nIdx, theta: nextTheta, length: nextLen, parent: state });
+      }
+    }
+    return null;
+  };
+
+  const results: Edge[][] = [];
+  for (const firstEdge of graph.edges.get(start) ?? []) {
+    const path1 = runSingle(firstEdge, null);
+    if (!path1) continue;
+    results.push(path1);
+    const reused = reusedPhysicalKeys(path1);
+    if (reused.size) {
+      const path2 = runSingle(firstEdge, reused);
+      if (path2) results.push(path2);
+    }
+  }
+  return results;
+}
+
 // Sample each original segment at <=25 m intervals, including the nearest
 // projected point to the center. This is a diagnostic approximation, not a new
 // routing constraint or an assertion of a perfectly circular route.
@@ -260,6 +398,86 @@ export function solve(data: OsmData, settings: Settings, progress: (message: str
   if (options.timing) options.timing.snapComponentMs = searchStarted - prepared;
   const targetM = settings.targetKm * 1000;
   const baseRadius = targetM / (2 * Math.PI);
+  const budget: Budget = options.budget ?? { remaining: 1800000, deadline: performance.now() + 14000 };
+  const startingExpansions = budget.remaining;
+
+  if (options.strategy === 'winding') {
+    const trueRadius = settings.circleRadiusM ?? baseRadius;
+    const sweeps: { guideRadius: number; clockwise: boolean }[] = [];
+    for (const scale of [1.0, 0.86]) {
+      for (const clockwise of [true, false]) sweeps.push({ guideRadius: trueRadius * scale, clockwise });
+    }
+    let best: Route | undefined, bestScore = Infinity;
+    let bestLarger: Route | undefined, bestLargerScore = Infinity;
+    let candidates = 0, limited = false, closestError = Infinity;
+    for (let i = 0; i < sweeps.length; i++) {
+      if (performance.now() > budget.deadline || budget.remaining <= 0) { limited = true; break; }
+      const { guideRadius, clockwise } = sweeps[i];
+      progress(`Comparing road loops · ${i + 1} of ${sweeps.length}`);
+      let paths: Edge[][];
+      try {
+        paths = windingPaths(graph, start, settings.center, guideRadius, clockwise, targetM * 1.65, budget);
+      } catch (error) {
+        if (!(error instanceof SearchLimit)) throw error;
+        limited = true; break;
+      }
+      for (const routeEdges of paths) {
+        const points = [origin, ...routeEdges.map(e => graph.nodes.get(e.to)!)].map(({ lat, lon }) => ({ lat, lon }));
+        const lengthM = trackLength(points);
+        const error = Math.abs(lengthM - targetM) / targetM;
+        closestError = Math.min(closestError, error);
+        const round = roundness(points);
+        const seen = new Set<string>();
+        let repeatedM = 0, unknownM = 0;
+        for (const edge of routeEdges) {
+          const key = physicalKey(edge);
+          if (seen.has(key)) repeatedM += edge.length;
+          seen.add(key);
+          if (!edge.surfaceKnown) unknownM += edge.length;
+        }
+        const repeated = repeatedM / lengthM;
+        candidates++;
+        const dev = radialDeviation(points, settings.center, trueRadius);
+        const meanRadialErr = dev.meanAbsoluteM / trueRadius;
+        if (round < 0.3 || repeated > 0.2 || meanRadialErr > 0.25 + settings.tolerance * 0.5) continue;
+        const route: Route = {
+          points, startNodeId: start, searchStrategy: 'winding', radialDeviation: dev, lengthM, error,
+          roundness: round, repeated, unknownSurface: unknownM / lengthM, snapM, circleCenter: settings.center,
+          circleRadiusM: guideRadius, candidates, notes: [...graph.notes], dataTimestamp: data.osm3s?.timestamp_osm_base,
+        };
+        if (error <= settings.tolerance) {
+          const rank = meanRadialErr * 4 + (1 - round) * 1.5 + repeated * 4 + error * 1.5;
+          if (rank < bestScore) { bestScore = rank; best = route; }
+        } else if (lengthM > targetM && error <= 0.65) {
+          const rank = meanRadialErr * 3 + error * 2 + repeated * 4 + (1 - round);
+          if (rank < bestLargerScore) {
+            bestLargerScore = rank;
+            bestLarger = { ...route, distanceNotice: { targetM, excessM: lengthM - targetM, tolerance: settings.tolerance } };
+          }
+        }
+      }
+    }
+    const chosen = best ?? bestLarger;
+    if (options.timing) { options.timing.searchMs = performance.now() - searchStarted; options.timing.pathExpansions = startingExpansions - budget.remaining; options.timing.totalMs = performance.now() - started; }
+    if (!chosen) {
+      if (graph.coverage?.kind === 'corridor' && graph.frontier?.length) {
+        const ranked = [...graph.frontier].sort((a, b) => Math.abs(distance(a, settings.center) - trueRadius) - Math.abs(distance(b, settings.center) - trueRadius));
+        const gaps: Point[] = [];
+        for (const point of ranked) { if (!gaps.some(known => distance(known, point) < 500)) gaps.push(point); if (gaps.length === 2) break; }
+        throw new CoverageGapError('A connection reaches the downloaded corridor boundary.', gaps, start);
+      }
+      const hint = Number.isFinite(closestError) ? ` Closest closed candidate was ${Math.round(closestError * 100)}% from the target.` : '';
+      throw new NoLoopError(`No sufficiently circular closed loop found within ±${Math.round(settings.tolerance * 100)}% of your target.${hint} Try a smaller circle, move its center or Start, increase Route variation, or use mixed surfaces.${graph.coverage?.kind === 'corridor' ? ' No loop was found within downloaded coverage; wider detours are unknown.' : ''}${limited ? ' The bounded search reached its limit.' : ''}`, start);
+    }
+    chosen.candidates = candidates;
+    limited ||= budget.remaining < 0 || performance.now() > budget.deadline;
+    if (limited) chosen.notes.push('Search stopped at its time/work limit; this is the best acceptable loop found so far.');
+    if (chosen.snapM > 25) chosen.notes.push(`Start snapped ${Math.round(chosen.snapM)} m to the cycling network. Travel to the snapped start is not included.`);
+    if (chosen.repeated > 0.02) chosen.notes.push(`${Math.round(chosen.repeated * 100)}% of the distance repeats a mapped section.`);
+    if (chosen.unknownSurface > 0.05) chosen.notes.push(`${Math.round(chosen.unknownSurface * 100)}% of the route has no surface tag.`);
+    return chosen;
+  }
+
   const circles: { center: Point; radius: number; clockwise: boolean; junctions?: boolean }[] = [];
   // Include a ring around the selected area, then circles that pass through the
   // start. Test several radii, orientations, and both travel directions.
@@ -286,8 +504,6 @@ export function solve(data: OsmData, settings: Settings, progress: (message: str
   if (options.strategy !== 'joint' && settings.circleRadiusM !== undefined) circles.push(...circles.map(circle => ({ ...circle, junctions: true })));
   const junctions = new Set([...graph.edges].filter(([, edges]) => new Set(edges.map(edge => edge.to)).size >= 3).map(([id]) => id));
   let primaryCandidates = 0;
-  const budget: Budget = options.budget ?? { remaining: 1800000, deadline: performance.now() + 14000 };
-  const startingExpansions = budget.remaining;
   let best: Route | undefined;
   let bestScore = Infinity;
   let candidates = 0;
