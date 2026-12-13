@@ -147,7 +147,7 @@ it('planHybridLoop uses Tier 2.1 locally with zero ORS calls, falls back to ORS 
   expect(ok.source).toBe('winding');
   expect(remoteUnused).not.toHaveBeenCalled();
 
-  // 2. Local Overpass fails -> transparently falls back to upgraded Tier 1 ORS.
+  // 2. Local Overpass fails -> transparently falls back to upgraded Tier 1 ORS with reason & elapsed diagnostics.
   const remoteFallback = vi.fn().mockResolvedValue({
     status: 'ok',
     requestId: 'hybrid-fallback',
@@ -169,6 +169,9 @@ it('planHybridLoop uses Tier 2.1 locally with zero ORS calls, falls back to ORS 
     },
   );
   expect(fb.source).toBe('ors');
+  expect(fb.metrics.fallbackReason).toBe('map-service');
+  expect(fb.metrics.fallbackDetail).toContain('HTTP 429');
+  expect(typeof fb.metrics.localElapsedMs).toBe('number');
   expect(remoteFallback).toHaveBeenCalledTimes(1);
   expect(fb.route.notes.join(' ')).toContain('Used hosted routing fallback');
   expect(progress).toContain('Routing the circle…');
@@ -205,4 +208,88 @@ it('planHybridLoop uses Tier 2.1 locally with zero ORS calls, falls back to ORS 
     },
   )).rejects.toThrow();
   expect(remoteNever).not.toHaveBeenCalled();
+});
+
+it('planHybridLoop uses hybrid-small coverage, single-request budget, and allows >14s Overpass responses', async () => {
+  vi.useFakeTimers();
+  try {
+    const settings = changeCircle(circleFixture().settings, { radiusM: 500, bearing: 90 });
+    const ring = ringRoads(false);
+    const localRoute: Route = {
+      points: [settings.start, ...ring.elements.filter((e): e is OsmNode => e.type === 'node').slice(1, 5), settings.start],
+      lengthM: 3142,
+      error: 0,
+      roundness: 0.9,
+      repeated: 0,
+      unknownSurface: 0,
+      snapM: 0,
+      circleCenter: settings.center,
+      circleRadiusM: 500,
+      candidates: 2,
+      notes: [],
+      radialDeviation: { minM: 490, maxM: 510, meanAbsoluteM: 10 },
+      searchStrategy: 'winding',
+    };
+
+    let receivedOptions: Record<string, unknown> | undefined;
+    const remoteUnused = vi.fn();
+    const promise = planHybridLoop(
+      settings,
+      'hybrid-25s',
+      new AbortController().signal,
+      () => {},
+      async () => { throw new Error('unused search'); },
+      {
+        planLocal: async (_s, localSignal, _progress, _search, options) => {
+          receivedOptions = options as Record<string, unknown>;
+          await new Promise<void>((resolve, reject) => {
+            const t = setTimeout(resolve, 25_000);
+            localSignal.addEventListener('abort', () => { clearTimeout(t); reject(localSignal.reason); }, { once: true });
+          });
+          return { route: localRoute, timing: {} as never, transferMs: 0, metrics: { coverage: 'disk' } as never };
+        },
+        requestRemote: remoteUnused,
+      },
+    );
+
+    await vi.advanceTimersByTimeAsync(25_000);
+    const result = await promise;
+    expect(result.source).toBe('winding');
+    expect(remoteUnused).not.toHaveBeenCalled();
+    expect(receivedOptions?.coverageStrategy).toBe('hybrid-small');
+    expect(receivedOptions?.searchStrategy).toBe('winding');
+    expect((receivedOptions?.budget as { remainingRequests: number })?.remainingRequests).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('loadNetwork short-circuits immediately when remainingRequests is exhausted instead of waiting on cooldown', async () => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  vi.setSystemTime(100_000);
+  const fetchMock = vi.fn().mockResolvedValue(Response.json(circleFixture().data));
+  vi.stubGlobal('fetch', fetchMock);
+  try {
+    const client = await import('../src/routing/overpass');
+    const settings = changeCircle(circleFixture().settings, { radiusM: 1000 });
+    const budget = { ...client.newFetchBudget(), remainingRequests: 1 };
+    await client.loadNetwork(settings, new AbortController().signal, undefined, { budget });
+    expect(budget.remainingRequests).toBe(0);
+
+    const onWait = vi.fn();
+    await expect(
+      client.loadNetwork(
+        changeCircle(circleFixture().settings, { radiusM: 1500 }),
+        new AbortController().signal,
+        undefined,
+        { budget, waitForCooldown: true, onWait },
+      ),
+    ).rejects.toThrow('download budget reached');
+    expect(onWait).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

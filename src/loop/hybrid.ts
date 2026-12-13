@@ -1,6 +1,7 @@
 import { requestLoop } from './client';
 import type { LoopResult } from './types';
-import { planRoute } from '../routing/plan';
+import { newFetchBudget } from '../routing/overpass';
+import { planRoute, PlanningFailure } from '../routing/plan';
 import type { SearchClient } from '../routing/searchClient';
 import type { Route, Settings } from '../routing/types';
 
@@ -17,10 +18,25 @@ export type HybridDependencies = {
   localTimeoutMs?: number;
 };
 
+type FallbackReason = 'cooldown' | 'timeout' | 'map-service' | 'coverage-gap' | 'budget' | 'no-loop' | 'other';
+
+function classifyFallback(error: unknown): { fallbackReason: FallbackReason; fallbackDetail?: string } {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  if (!message) return { fallbackReason: 'other' };
+  if (/wait \d+ seconds|cooldown/i.test(message)) return { fallbackReason: 'cooldown', fallbackDetail: message };
+  if (/timed out|took too long|time budget reached/i.test(message)) return { fallbackReason: 'timeout', fallbackDetail: message };
+  if (error instanceof PlanningFailure && error.metrics?.mapFailure) return { fallbackReason: 'map-service', fallbackDetail: message };
+  if (/HTTP \d+|map download failed|rate-limited|could not reach/i.test(message)) return { fallbackReason: 'map-service', fallbackDetail: message };
+  if (/coverage|missing connection|corridor/i.test(message)) return { fallbackReason: 'coverage-gap', fallbackDetail: message };
+  if (/download budget reached|search reached its shared work\/time limit/i.test(message)) return { fallbackReason: 'budget', fallbackDetail: message };
+  if (/no loop|no sufficiently circular/i.test(message)) return { fallbackReason: 'no-loop', fallbackDetail: message };
+  return { fallbackReason: 'other', fallbackDetail: message };
+}
+
 /**
  * Runs the local Tier 2.1 continuous winding-angle solver over public Overpass
- * corridor data first for maximum road circularity, falling back to the
- * upgraded Tier 1 OpenRouteService Worker on local failure, timeout, or busyness.
+ * road data first for maximum circularity, falling back to the upgraded Tier 1
+ * OpenRouteService Worker on local failure, timeout, or cooldown.
  */
 export async function planHybridLoop(
   settings: Settings,
@@ -32,7 +48,8 @@ export async function planHybridLoop(
 ): Promise<{ route: Route; source: 'winding' | 'ors'; metrics: Record<string, unknown> }> {
   const planLocal = deps.planLocal ?? planRoute;
   const requestRemote = deps.requestRemote ?? requestLoop;
-  const localTimeoutMs = deps.localTimeoutMs ?? 14_000;
+  const localTimeoutMs = deps.localTimeoutMs ?? 48_000;
+  const localStarted = performance.now();
 
   const localController = new AbortController();
   const onAbort = () => localController.abort(signal.reason);
@@ -43,9 +60,15 @@ export async function planHybridLoop(
   let localResult: Awaited<ReturnType<typeof planRoute>> | undefined;
   let localError: unknown;
   try {
+    const budget = {
+      ...newFetchBudget(),
+      remainingRequests: 1,
+      deadline: performance.now() + localTimeoutMs,
+    };
     localResult = await planLocal(settings, localController.signal, progress, search, {
       searchStrategy: 'winding',
-      coverageStrategy: 'corridor',
+      coverageStrategy: 'hybrid-small',
+      budget,
     });
   } catch (error) {
     localError = error;
@@ -53,6 +76,7 @@ export async function planHybridLoop(
     clearTimeout(timer);
     signal.removeEventListener('abort', onAbort);
   }
+  const localElapsedMs = Math.round(performance.now() - localStarted);
 
   if (signal.aborted) {
     throw signal.reason ?? new DOMException('Cancelled', 'AbortError');
@@ -63,7 +87,7 @@ export async function planHybridLoop(
       return {
         route: localResult.route,
         source: 'winding',
-        metrics: { source: 'winding', ...localResult.metrics },
+        metrics: { source: 'winding', localElapsedMs, ...localResult.metrics },
       };
     }
 
@@ -73,7 +97,7 @@ export async function planHybridLoop(
       return {
         route: localResult.route,
         source: 'winding',
-        metrics: { source: 'winding', ...localResult.metrics },
+        metrics: { source: 'winding', localElapsedMs, ...localResult.metrics },
       };
     }
 
@@ -87,7 +111,15 @@ export async function planHybridLoop(
           return {
             route: remote.route,
             source: 'ors',
-            metrics: { source: 'ors-preferred', requests: remote.requests, providerRequests: remote.providerRequests, score: remote.score },
+            metrics: {
+              source: 'ors-preferred',
+              localElapsedMs,
+              localRoundness: localResult.route.roundness,
+              localRadialError: meanRadialErr,
+              requests: remote.requests,
+              providerRequests: remote.providerRequests,
+              score: remote.score,
+            },
           };
         }
       }
@@ -98,7 +130,7 @@ export async function planHybridLoop(
     return {
       route: localResult.route,
       source: 'winding',
-      metrics: { source: 'winding', ...localResult.metrics },
+      metrics: { source: 'winding', localElapsedMs, ...localResult.metrics },
     };
   }
 
@@ -106,6 +138,7 @@ export async function planHybridLoop(
     throw localError ?? new DOMException('Cancelled', 'AbortError');
   }
 
+  const fallback = classifyFallback(localError);
   progress('Routing the circle…');
   const remote = await requestRemote(settings, requestId, signal);
   if (signal.aborted || remote.status === 'cancelled') {
@@ -116,7 +149,15 @@ export async function planHybridLoop(
     return {
       route: remote.route,
       source: 'ors',
-      metrics: { source: 'ors-fallback', requests: remote.requests, providerRequests: remote.providerRequests, score: remote.score },
+      metrics: {
+        source: 'ors-fallback',
+        fallbackReason: fallback.fallbackReason,
+        fallbackDetail: fallback.fallbackDetail,
+        localElapsedMs,
+        requests: remote.requests,
+        providerRequests: remote.providerRequests,
+        score: remote.score,
+      },
     };
   }
   throw new HybridFailure(remote);

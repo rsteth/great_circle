@@ -60,6 +60,7 @@ export async function loadNetwork(settings: Settings, signal: AbortSignal, clien
     const coverage = area.coverage.kind === 'corridor' && requested.kind === 'corridor' ? area.coverage : requested;
     return { data: area.data, cached: true, datasetId: area.datasetId, sourceCoverage: area.coverage, coverage, timing: { fetchMs: 0, parseMs: 0, bytes: 0, cacheHit: true, elements: 0, queryAreaM2: cost.areaM2, queryVertices: cost.vertices } };
   }
+  if (budget && (budget.remainingRequests <= 0 || budget.remainingBytes <= 0 || budget.remainingElements <= 0 || performance.now() >= budget.deadline)) throw new Error('Route download budget reached. No more requests will be made.');
   if (Date.now() < nextRequestAt) {
     const remaining = nextRequestAt - Date.now();
     if (!options.waitForCooldown) throw new Error(`Please wait ${Math.ceil(remaining / 1000)} seconds before another map request. The public map service is shared.`);
